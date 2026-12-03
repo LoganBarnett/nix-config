@@ -25,12 +25,6 @@
     theme = "robbyrussell";
   };
   loginExtra = ''
-    # Nix won't assume the system certificate trust, and NIX_SSL_CERT_FILE
-    # alone does not cover it, so point curl and friends at the system
-    # bundle.  Login shells only; move this to home.sessionVariables if
-    # non-login shells ever need it.
-    export SSL_CERT_FILE="/etc/ssl/certs/ca-certificates.crt"
-
     # Warn if CLAUDECODE is set at login.  Claude Code injects CLAUDECODE=1
     # into its subprocess environment; if a launcher (e.g. Alfred) is
     # restarted from within a Claude session it inherits the variable and
@@ -63,8 +57,10 @@
     grc = "git rebase --continue";
     gro = "git restore --ours";
     grt = "git restore --theirs";
-    glp = "git log --pretty=format:'%Cred%h%Creset %<(60,trunc)%s %Cgreen%<(12,trunc)%cr %C(bold blue)%<(12,trunc)%an%Creset %C(yellow)%<(20,mtrunc)%d%Creset' --abbrev-commit";
-    gbu = "git branch --set-upstream-to=origin/$(git branch --show-current) $(git branch --show-current)";
+    glp =
+      "git log --pretty=format:'%Cred%h%Creset %<(60,trunc)%s %Cgreen%<(12,trunc)%cr %C(bold blue)%<(12,trunc)%an%Creset %C(yellow)%<(20,mtrunc)%d%Creset' --abbrev-commit";
+    gbu =
+      "git branch --set-upstream-to=origin/$(git branch --show-current) $(git branch --show-current)";
 
     # ripgrep
     rgh = "rg --hidden --glob '!.git'"; # Search hidden files.

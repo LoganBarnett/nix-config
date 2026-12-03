@@ -99,6 +99,11 @@ in
   # Global packages that can't be bound to a specific user, such as shells.
   environment = {
     shells = [ pkgs.zsh ];
+    # nixpkgs' OpenSSL on macOS defaults to the Nix installer's bundle, which
+    # lacks security.pki.certificateFiles.  NIX_SSL_CERT_FILE does not fix that
+    # either, because OpenSSL itself only reads SSL_CERT_FILE.  NixOS needs
+    # nothing similar: its OpenSSL already defaults to the system bundle.
+    variables.SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
     systemPackages = [
       # Open Nix-managed .app bundles by short name from the command line.
       app
