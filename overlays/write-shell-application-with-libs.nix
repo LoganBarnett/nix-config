@@ -27,7 +27,9 @@ final: prev: {
       inherit (final) lib;
       sourcePath = final.linkFarm "${args.name}-shellcheck-sources" (
         lib.mapAttrsToList (_: file: {
-          name = baseNameOf file;
+          # A library inside another flake's source arrives as a store path
+          # string, whose context a derivation name may not carry.
+          name = builtins.unsafeDiscardStringContext (baseNameOf file);
           path = file;
         }) libs
       );
