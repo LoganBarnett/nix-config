@@ -59,6 +59,9 @@
   # into this section.
   (final: prev: {
     bgutil-pot = final.callPackage ../derivations/bgutil-pot/default.nix { };
+    chaos-gate-unlocker =
+      final.callPackage ../derivations/chaos-gate-unlocker/default.nix
+        { };
     makemkv-flasher =
       final.callPackage ../derivations/makemkv-flasher/default.nix
         { };

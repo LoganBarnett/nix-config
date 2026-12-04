@@ -64,7 +64,9 @@
             ../home-configs/lutris-add-to-lutris.nix
           ];
         };
-        hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
+        hardware.cpu.intel.updateMicrocode =
+          lib.mkDefault
+            config.hardware.enableRedistributableFirmware;
         # Enables DHCP on each ethernet and wireless interface. In case of
         # scripted networking (the default) this is the recommended
         # approach. When using systemd-networkd it's still possible to use this
@@ -83,7 +85,18 @@
   services.garage-queue-worker.workers.ollama.settings.capabilities.scalars.vram_mb =
     12288;
   hardware.amdGpuCard.index = 1;
-  services.proc-siding.settings.detector_cmd = "${config.services.proc-siding.package}/share/proc-siding/detectors/amd-gpu.sh --exclude-unit ollama.service";
+  services.proc-siding.settings.detector_cmd = "${
+    config.services.proc-siding.package
+  }/share/proc-siding/detectors/amd-gpu.sh --exclude-unit ollama.service";
+  # chaos-gate-unlocker has no license file upstream, so it is marked unfree.
+  allowUnfreePackagePredicates = [
+    (
+      pkg:
+      builtins.elem (lib.getName pkg) [
+        "chaos-gate-unlocker"
+      ]
+    )
+  ];
   environment.systemPackages = [
     # Let's be able to consume media.
     pkgs.ffmpeg
@@ -92,6 +105,8 @@
     # The built in browser is a little lacking.
     pkgs.firefox
     pkgs.musicgpt
+    # Save editor for Warhammer 40,000: Chaos Gate - Daemonhunters.
+    pkgs.chaos-gate-unlocker
     # Handle zip files.
     pkgs.unzip
   ];
