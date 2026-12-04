@@ -2,7 +2,8 @@
 {
   dconf.settings = {
     "org/gnome/desktop/background" = {
-      picture-uri-dark = "file://${pkgs.nixos-artwork.wallpapers.nineish-dark-gray.src}";
+      picture-uri-dark =
+        "file://${pkgs.nixos-artwork.wallpapers.nineish-dark-gray.src}";
     };
     "org/gnome/desktop/interface" = {
       color-scheme = "prefer-dark";
@@ -15,6 +16,9 @@
       name = "Adwaita-dark";
       package = pkgs.gnome-themes-extra;
     };
+    # GTK4 apps follow the GTK3 theme above.  home-manager stopped defaulting
+    # to this at state version 26.05.
+    gtk4.theme = config.gtk.theme;
   };
 
   # Wayland, X, etc. support for session vars

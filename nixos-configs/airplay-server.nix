@@ -42,6 +42,5 @@
     # If your sender is on a different VLAN, Avahi can reflect mDNS:
     # reflector = true;  # only if you truly need cross-subnet discovery
     openFirewall = true;
-    wideArea = true;
   };
 }
