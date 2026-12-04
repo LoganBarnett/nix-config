@@ -22,7 +22,7 @@
     settings = {
       general = {
         name = "${host-id}-speakers";
-        output_backend = "pa";
+        output_backend = "pulseaudio";
       };
       diagnostics.log_verbosity = 3;
     };
