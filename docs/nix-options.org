@@ -176,11 +176,273 @@ little RAM.  The runbook is
   - Declared in [[file:../nixos-modules/grafana-kiosk.nix][nixos-modules/grafana-kiosk.nix]]
 :end:
 
+** services.pagerduty-auto-llm
+
+Snoozes fresh PagerDuty incidents assigned to a user and runs an LLM agent on
+them.  Each listener is two sytter sytts.  The agent acknowledges an incident
+when it decides to sit on it.  Anything else lets the snooze lapse, and
+PagerDuty pages as it would have.
+
+Example, in the private wrapper that owns the token:
+
+#+begin_src nix :exports code
+services.pagerduty-auto-llm.listeners.night-email = {
+  rekeyFile = ../secrets/issued/pagerduty-${host-id}-user-token.age;
+  fromEmail = "me@example.com";
+  userId = "PABC123";
+  window = {
+    start = "22:00";
+    end = "07:00";
+  };
+  workingDirectory = "/Users/me/dev/agent-harness";
+  templateFile = "/Users/me/dev/agent-harness/pagerduty-prompt.md";
+  program = "${config.nix.package}/bin/nix";
+  args = [
+    "develop" "--command" "claude" "--print" "--output-format" "json"
+    "--no-session-persistence" "--permission-mode" "default"
+    "--allowedTools" "Bash(ssh *),Bash(pd *),Read,Grep,Glob"
+    "--"
+  ];
+};
+#+end_src
+
+~window.timeZone~ defaults to the host's ~time.timeZone~.
+
+The prompt is the final positional argument after ~args~.  ~--allowedTools~
+takes every following word as a tool name, so the ~--~ keeps it from eating
+the prompt.  Any program whose last option is variadic needs the same, or
+~promptViaStdin~.
+
+The template is any text file.  The marker defaults to ~@PAGERDUTY_PAYLOAD@~.
+It is replaced with one JSON object.  The object holds the incident, its first
+trigger log entry, and its alerts.  For an email integration the subject and
+body are on the log entry's channel.  Treat that text as hostile in the
+template.
+
+*** Options
+
+#+call: nix-options(prefix="services.pagerduty-auto-llm")
+
+#+RESULTS:
+:results:
+- ~services.pagerduty-auto-llm.listeners~ ::
+  Listeners keyed by name.  Each enabled listener yields the agenix
+  secret =pagerduty-<name>-user-token= and the sytts
+  =pagerduty-<name>-run= and =pagerduty-<name>-keepalive=.
+  - Type: attribute set of (submodule)
+  - Default: ~{ }~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.args~ ::
+  Arguments placed before the prompt.  End with =--= when the last
+  option is variadic, or it swallows the prompt.  =--allowedTools= is
+  one.
+  - Type: list of string
+  - Default: ~[ ]~
+  - Example:
+    #+begin_src nix
+    [
+      "develop"
+      "--command"
+      "claude"
+      "--print"
+      "--output-format"
+      "json"
+      "--allowedTools"
+      "Read,Grep"
+      "--"
+    ]
+    #+end_src
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.enable~ ::
+  Whether to run this listener.  Disable one whose token has not been
+  issued yet.  Its =rekeyFile= is then never read.
+  - Type: boolean
+  - Default: ~true~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.fromEmail~ ::
+  The user's PagerDuty login email.  PagerDuty requires it in a
+  =From= header on every write.
+  - Type: string
+  - Example: ~"me@example.com"~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.killAfter~ ::
+  Seconds after the timeout's TERM before the agent gets KILL.
+  - Type: positive integer, meaning >0
+  - Default: ~30~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.marker~ ::
+  Text in the template that the payload JSON replaces.  The payload
+  holds the incident with its first trigger log entry, and its
+  alerts.
+  - Type: string
+  - Default: ~"@PAGERDUTY_PAYLOAD@"~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.maxAttempts~ ::
+  Attempts per dispatch.  A non-zero exit is retried inside the same
+  snooze.  An incident is never dispatched a second time.
+  - Type: positive integer, meaning >0
+  - Default: ~2~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.maxIncidentAge~ ::
+  Seconds since an incident was created within which it may be
+  dispatched.  An older incident has had time to page someone and is
+  not this listener's to silence.
+  - Type: positive integer, meaning >0
+  - Default: ~600~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.program~ ::
+  Absolute path of the program that runs the agent.
+  - Type: string
+  - Example: ~"${config.nix.package}/bin/nix"~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.promptFlag~ ::
+  Flag placed before the prompt argument.  Empty makes the prompt the
+  final positional argument.
+  - Type: string
+  - Default: ~""~
+  - Example: ~"--prompt"~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.promptMaxBytes~ ::
+  Largest substituted prompt the agent is handed.  Email bodies ride
+  along in the payload, and macOS caps an argument list at one
+  megabyte.
+  - Type: positive integer, meaning >0
+  - Default: ~200000~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.promptViaStdin~ ::
+  Feed the prompt on stdin instead of as an argument.  =promptFlag=
+  is then unused.
+  - Type: boolean
+  - Default: ~false~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.pruneDays~ ::
+  Days after dispatch at which an incident's state is deleted.
+  - Type: positive integer, meaning >0
+  - Default: ~14~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.rekeyFile~ ::
+  The PagerDuty user API token, encrypted for agenix-rekey.  A user
+  token, not an integration key, so "assigned to me" resolves and
+  the snooze carries the user's name.  By convention
+  =secrets/issued/pagerduty-<host-id>-user-token.age= in the flake
+  that owns the listener.
+  - Type: absolute path
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.runTimeout~ ::
+  Seconds an attempt may run before it is killed.
   - Type: positive integer, meaning >0
   - Default: ~1800~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
 
+- ~services.pagerduty-auto-llm.listeners.<name>.snooze.budget~ ::
+  Seconds after the first snooze past which nothing is snoozed
+  again, whatever the agent is doing.  Must exceed =runTimeout=
+  plus =killAfter= plus =snooze.lead= plus two minutes.
+  - Type: positive integer, meaning >0
+  - Default: ~2200~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.snooze.chunk~ ::
+  Seconds per snooze.
+  - Type: positive integer, meaning >0
+  - Default: ~600~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.snooze.lead~ ::
+  Seconds before a snooze ends at which the keepalive renews it.
+  At least two minutes.
+  - Type: positive integer, meaning >0
+  - Default: ~150~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.sources~ ::
+  Channel types of an incident's first trigger log entry that
+  qualify, such as =email= or =api=.  An empty list disables the
+  filter.
+  - Type: list of string
+  - Default:
+    #+begin_src nix
+    [
+      "email"
+    ]
+    #+end_src
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.templateFile~ ::
+  Absolute path of the prompt template, read at dispatch time so
+  edits need no deploy.  =marker= inside it is replaced with the
+  incident payload.
   - Type: string
+  - Example: ~"/Users/me/dev/agent-harness/pagerduty-prompt.md"~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
 
+- ~services.pagerduty-auto-llm.listeners.<name>.tokenEnvironmentVariable~ ::
+  Environment variable that carries the token into the agent's
+  process, so its own PagerDuty tools need no credential store.  Null
+  exports nothing.
+  - Type: null or string
+  - Default: ~"PAGERDUTY_TOKEN"~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.user~ ::
+  Login user who owns the token secret. sytter runs as the console
+  user.  That user must be this one, or the agent cannot find its
+  credentials.
   - Type: string
   - Default: ~config.system.primaryUser~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.userId~ ::
+  The PagerDuty user id whose assigned incidents count.
+  - Type: string
+  - Example: ~"PABC123"~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.window~ ::
+  Local time window inside which incidents are dispatched.  Null
+  dispatches at any hour.
+  - Type: null or (submodule)
+  - Default: ~null~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.window.end~ ::
+  Local time at which dispatching stops.  An end before the start
+  wraps midnight.  A run already underway continues past it.
+  - Type: string matching the pattern ^[0-2][0-9]:[0-5][0-9]$
+  - Example: ~"07:00"~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.window.start~ ::
+  Local time from which incidents are dispatched.
+  - Type: string matching the pattern ^[0-2][0-9]:[0-5][0-9]$
+  - Example: ~"22:00"~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.window.timeZone~ ::
+  IANA zone name the window is read in.  Defaults to the host's
+  =time.timeZone=.  Required when that is unset.
+  - Type: string
+  - Default: ~config.time.timeZone~
+  - Example: ~"America/Los_Angeles"~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
+
+- ~services.pagerduty-auto-llm.listeners.<name>.workingDirectory~ ::
+  Directory the program runs in.
+  - Type: string
+  - Example: ~"/Users/me/dev/agent-harness"~
+  - Declared in [[file:../darwin-modules/pagerduty-auto-llm.nix][darwin-modules/pagerduty-auto-llm.nix]]
 :end:

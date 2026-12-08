@@ -95,6 +95,7 @@ in
     ./agnostic-configs/nix-builder-consume.nix
     ./agnostic-configs/nix-cache-consume.nix
     ./agnostic-modules/mcp-grafana.nix
+    ./darwin-modules/pagerduty-auto-llm.nix
   ];
   # Global packages that can't be bound to a specific user, such as shells.
   environment = {

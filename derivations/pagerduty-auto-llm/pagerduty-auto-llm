@@ -1,0 +1,592 @@
+#!/usr/bin/env bash
+################################################################################
+# Snooze fresh PagerDuty incidents and run an LLM agent against them.
+#
+# Two sytter sytts drive this script.  The dispatch sytt runs `condition` and
+# then `run` every minute.  The keepalive sytt runs `keepalive --check` and
+# then `keepalive` every minute.  Both read the JSON config the Nix module
+# writes, and both share one state directory.
+#
+# Every failure fails toward paging.  A snooze is only ever extended while it
+# is live.  Every snooze stops at a wall-clock deadline per incident.  An
+# incident id is dispatched at most once.  An agent that exits without
+# acknowledging the incident lets the snooze lapse, and PagerDuty pages.
+#
+# Usage:
+#   pagerduty-auto-llm condition --config PATH [--now HH:MM]
+#   pagerduty-auto-llm run --config PATH [--now HH:MM] [--dry-run]
+#   pagerduty-auto-llm keepalive --config PATH [--check]
+#
+#   --config   The JSON config file.
+#   --now      Pretend the local time is HH:MM for the window check.
+#   --dry-run  Print the chosen incident and the substituted prompt, then stop
+#              before any write or snooze.
+#   --check    Exit 0 when some dispatched incident still has an agent
+#              running, 1 otherwise.
+#
+# State lives under <state_dir>/incidents/<incident id>/:
+#   payload.json         the JSON that replaced the marker
+#   prompt.txt           the substituted prompt
+#   first_dispatched_at  epoch seconds, start of the per-incident deadline
+#   snooze_ends          epoch seconds
+#   attempts             failed attempts so far
+#   pid                  the agent's pid, present only while it runs
+#   pid_started          that pid's start time, to detect pid reuse
+#   outcome              running, success, failed, crashed, acked, lapsed,
+#                        resolved, or snooze-failed
+#   attempt-N.stdout     the agent's output per attempt
+#   attempt-N.stderr
+#
+# The dispatch owns payload.json, prompt.txt, first_dispatched_at, attempts,
+# pid, pid_started, the move to running, and the final success or failed.  The
+# keepalive owns snooze_ends after dispatch and the moves to crashed, acked,
+# lapsed, and resolved.  Every state write is a sibling temp file and a rename.
+# Neither side ever reads a half-written file, so no lock is needed.
+#
+# CURL_CA_BUNDLE is set by the derivation.  The Darwin curl in nixpkgs has no
+# built-in CA bundle and launchd provides no SSL_CERT_FILE.
+################################################################################
+set -euo pipefail
+# shellcheck source=bash-logging
+source "${BASH_LOGGING:-$HOME/.bash-logging}"
+
+api="https://api.pagerduty.com"
+accept="Accept: application/vnd.pagerduty+json;version=2"
+
+subcommand=""
+config_file=""
+now_override=""
+dry_run=0
+check_only=0
+
+if (($# > 0)); then
+  subcommand="$1"
+  shift
+fi
+while (($# > 0)); do
+  case "$1" in
+    --config)
+      config_file="$2"
+      shift 2
+      ;;
+    --now)
+      now_override="$2"
+      shift 2
+      ;;
+    --dry-run)
+      dry_run=1
+      shift
+      ;;
+    --check)
+      check_only=1
+      shift
+      ;;
+    *)
+      slog "Unknown argument: $1"
+      exit 2
+      ;;
+  esac
+done
+
+case "$subcommand" in
+  condition | run | keepalive) ;;
+  *)
+    slog "Usage: pagerduty-auto-llm condition|run|keepalive --config PATH"
+    exit 2
+    ;;
+esac
+if [[ -z "$config_file" || ! -r "$config_file" ]]; then
+  slog "--config is required and must name a readable file."
+  exit 2
+fi
+
+cfg() {
+  jq --raw-output "$1" "$config_file"
+}
+token_file="$(cfg '.token_file')"
+from_email="$(cfg '.from_email')"
+user_id="$(cfg '.user_id')"
+window_start="$(cfg '.window.start // empty')"
+window_end="$(cfg '.window.end // empty')"
+window_tz="$(cfg '.window.time_zone // empty')"
+max_age="$(cfg '.max_incident_age_seconds')"
+chunk="$(cfg '.snooze_chunk_seconds')"
+lead="$(cfg '.snooze_lead_seconds')"
+budget="$(cfg '.snooze_budget_seconds')"
+run_timeout="$(cfg '.run_timeout_seconds')"
+kill_after="$(cfg '.kill_after_seconds')"
+max_attempts="$(cfg '.max_attempts')"
+prune_days="$(cfg '.prune_days')"
+prompt_max_bytes="$(cfg '.prompt_max_bytes')"
+token_env="$(cfg '.token_environment_variable // empty')"
+state_dir="$(cfg '.state_dir')"
+log_file="$(cfg '.log_file')"
+working_directory="$(cfg '.working_directory')"
+template_file="$(cfg '.template_file')"
+marker="$(cfg '.marker')"
+program="$(cfg '.program')"
+prompt_flag="$(cfg '.prompt_flag')"
+prompt_via_stdin="$(cfg '.prompt_via_stdin')"
+sources_json="$(jq --compact-output '.sources' "$config_file")"
+mapfile -t args < <(jq --raw-output '.args[]' "$config_file")
+
+if [[ -n "$window_start" ]]; then
+  for t in "$window_start" "$window_end"; do
+    if [[ ! "$t" =~ ^[0-2][0-9]:[0-5][0-9]$ ]]; then
+      slog "Window time $t is not HH:MM."
+      exit 2
+    fi
+  done
+  if [[ "$window_start" == "$window_end" ]]; then
+    slog "Window start and end are equal.  Omit the window to run all day."
+    exit 2
+  fi
+  # date treats a zone it cannot find as UTC and says nothing.  That would
+  # shift the window by hours.
+  if [[ ! -e "/usr/share/zoneinfo/$window_tz" ]]; then
+    slog "Time zone $window_tz is not in /usr/share/zoneinfo."
+    exit 2
+  fi
+fi
+# Lead is two ticks, so one missed keepalive tick cannot let a chunk lapse.  A
+# chunk outlasts lead plus a tick, so every chunk gets a keepalive look.  The
+# budget outlasts the agent's longest life, so the deadline decides when the
+# page lands.
+if ((lead < 120 || chunk <= lead + 60 || run_timeout + kill_after + lead + 120 >= budget)); then
+  slog "Snooze numbers break an invariant.  See the module's assertions."
+  exit 2
+fi
+
+log() {
+  slog "$*"
+  mkdir --parents "$(dirname "$log_file")"
+  printf '%s %s %s\n' "$(date --iso-8601=seconds)" "$subcommand" "$*" >> "$log_file"
+}
+
+# read strips the trailing newline an editor leaves behind.  On a file with no
+# trailing newline it still fills the variable but exits non-zero.  Its status
+# is ignored and the value is checked instead.
+read -r token < "$token_file" || true
+if [[ -z "$token" ]]; then
+  log "Token file $token_file is empty or unreadable."
+  exit 1
+fi
+
+# The token goes in through --config so it never appears in curl's argv.
+pd_curl() {
+  printf 'header = "Authorization: Token token=%s"\n' "$token" | curl \
+    --config - \
+    --fail \
+    --silent \
+    --show-error \
+    --max-time 15 \
+    --retry 1 \
+    --cacert "$CURL_CA_BUNDLE" \
+    --header "$accept" \
+    "$@"
+}
+
+pd_get() {
+  local path="$1"
+  shift
+  pd_curl --get "$api/$path" "$@"
+}
+
+pd_post() {
+  local path="$1"
+  local body="$2"
+  pd_curl \
+    --request POST \
+    --header "Content-Type: application/json" \
+    --header "From: $from_email" \
+    --data "$body" \
+    "$api/$path"
+}
+
+state_write() {
+  local dir="$1"
+  local key="$2"
+  local value="$3"
+  printf '%s\n' "$value" > "$dir/$key.tmp"
+  mv --force "$dir/$key.tmp" "$dir/$key"
+}
+
+state_read() {
+  local dir="$1"
+  local key="$2"
+  local value=""
+  if [[ -r "$dir/$key" ]]; then
+    read -r value < "$dir/$key" || true
+  fi
+  printf '%s' "$value"
+}
+
+in_window() {
+  local now
+  if [[ -z "$window_start" ]]; then
+    return 0
+  fi
+  if [[ -n "$now_override" ]]; then
+    now="$now_override"
+  else
+    now="$(TZ="$window_tz" date +%H:%M)"
+  fi
+  # Half open.  Start is inside, end is outside.  A start after the end wraps
+  # midnight.
+  if [[ "$window_start" < "$window_end" ]]; then
+    [[ ! "$now" < "$window_start" && "$now" < "$window_end" ]]
+  else
+    [[ ! "$now" < "$window_start" || "$now" < "$window_end" ]]
+  fi
+}
+
+# Fresh triggered incidents assigned to the user, oldest first, one JSON
+# object per line.  Fails when the API does.
+candidates() {
+  local now since
+  now="$(date +%s)"
+  since="$(date --utc --date="@$((now - max_age))" +%Y-%m-%dT%H:%M:%SZ)"
+  pd_get incidents \
+    --data-urlencode "statuses[]=triggered" \
+    --data-urlencode "user_ids[]=$user_id" \
+    --data-urlencode "include[]=first_trigger_log_entries" \
+    --data-urlencode "since=$since" \
+    --data-urlencode "time_zone=UTC" \
+    --data-urlencode "sort_by=created_at:asc" \
+    --data-urlencode "limit=100" \
+    | jq \
+      --compact-output \
+      --argjson sources "$sources_json" \
+      --argjson since "$((now - max_age))" \
+      '.incidents[]
+       | select((.created_at | fromdateiso8601) >= $since)
+       | select(($sources | length) == 0
+                or ((.first_trigger_log_entry.channel.type // "")
+                    | IN($sources[])))' \
+    | while read -r incident; do
+      local id
+      id="$(jq --raw-output '.id' <<< "$incident")"
+      # Any state directory means this id was dispatched once already.  Its
+      # outcome does not matter.  It is never dispatched again.
+      if [[ ! -d "$state_dir/incidents/$id" ]]; then
+        printf '%s\n' "$incident"
+      fi
+    done
+}
+
+# The oldest candidate, or nothing.  Captures the whole list first, because
+# closing the pipe early would make the query look failed.  Callers use this
+# in a condition.  errexit is off there, so the status is carried by hand.
+first_candidate() {
+  local all rc=0
+  all="$(candidates)" || rc=$?
+  if ((rc != 0)); then
+    return "$rc"
+  fi
+  printf '%s' "${all%%$'\n'*}"
+}
+
+build_payload() {
+  local incident="$1"
+  local id alerts
+  id="$(jq --raw-output '.id' <<< "$incident")"
+  if ! alerts="$(pd_get "incidents/$id/alerts" | jq '.alerts')"; then
+    log "Alerts for $id could not be fetched.  The payload carries none."
+    alerts='[]'
+  fi
+  jq --null-input \
+    --argjson incident "$incident" \
+    --argjson alerts "$alerts" \
+    '{ incident: $incident, alerts: $alerts }'
+}
+
+substitute() {
+  local payload="$1"
+  local template
+  template="$(< "$template_file")"
+  # Quoting the replacement keeps bash from expanding & inside it.
+  printf '%s' "${template//"$marker"/"$payload"}"
+}
+
+# Snooze for one chunk, clipped to the deadline.  Prints the new snooze_ends.
+snooze() {
+  local id="$1"
+  local deadline="$2"
+  local now duration
+  now="$(date +%s)"
+  duration=$((deadline - now))
+  if ((duration > chunk)); then
+    duration="$chunk"
+  fi
+  if ((duration < 1)); then
+    return 1
+  fi
+  # Callers use this in a condition.  errexit is off there, so a failed POST
+  # must return by hand.  Otherwise a snooze that never happened is recorded.
+  pd_post "incidents/$id/snooze" "{\"duration\": $duration}" > /dev/null || return 1
+  printf '%s' "$((now + duration))"
+}
+
+# One attempt.  Returns the agent's exit status.
+run_agent() {
+  local dir="$1"
+  local attempt="$2"
+  local pid started rc=0
+  local stdin_source=/dev/null
+  local -a prompt_args=()
+  if [[ "$prompt_via_stdin" == "true" ]]; then
+    stdin_source="$dir/prompt.txt"
+  elif [[ -n "$prompt_flag" ]]; then
+    prompt_args=("$prompt_flag" "$(< "$dir/prompt.txt")")
+  else
+    prompt_args=("$(< "$dir/prompt.txt")")
+  fi
+  (
+    cd "$working_directory"
+    # The agent's own tools get the token from the environment, so they need
+    # no credential store of their own.
+    if [[ -n "$token_env" ]]; then
+      export "$token_env=$token"
+    fi
+    # caffeinate holds off sleep for the agent's lifetime.  It has only short
+    # flags.  -i prevents idle sleep.  -s prevents system sleep on AC power.
+    # timeout puts the agent in its own process group and kills the group on
+    # expiry.
+    exec /usr/bin/caffeinate -i -s \
+      timeout --kill-after="$kill_after" "$run_timeout" \
+      "$program" "${args[@]}" "${prompt_args[@]}"
+  ) < "$stdin_source" > "$dir/attempt-$attempt.stdout" 2> "$dir/attempt-$attempt.stderr" &
+  pid=$!
+  # The start time tells a reused pid from the agent after a reboot or a
+  # daemon restart.  Both sides pass it through read so whitespace matches.
+  read -r started <<< "$(/bin/ps -o lstart= -p "$pid")" || true
+  state_write "$dir" pid "$pid"
+  state_write "$dir" pid_started "$started"
+  state_write "$dir" outcome running
+  wait "$pid" || rc=$?
+  return "$rc"
+}
+
+do_condition() {
+  local first
+  if ! in_window; then
+    exit 1
+  fi
+  if ! first="$(first_candidate)"; then
+    log "Incident query failed."
+    exit 1
+  fi
+  if [[ -n "$first" ]]; then
+    exit 0
+  fi
+  exit 1
+}
+
+do_run() {
+  local incident id payload prompt dir now deadline ends attempts outcome
+  local rc=1
+  if ! in_window; then
+    exit 0
+  fi
+  # Checked before anything is snoozed, so a missing template costs nothing.
+  if [[ ! -r "$template_file" ]]; then
+    log "Template $template_file is missing or unreadable.  Dispatching nothing."
+    exit 0
+  fi
+  if ! incident="$(first_candidate)"; then
+    log "Incident query failed.  Dispatching nothing."
+    exit 0
+  fi
+  if [[ -z "$incident" ]]; then
+    exit 0
+  fi
+  id="$(jq --raw-output '.id' <<< "$incident")"
+  payload="$(build_payload "$incident")"
+  if ((dry_run)); then
+    printf 'incident: %s\n--- prompt ---\n' "$id"
+    substitute "$payload"
+    printf '\n'
+    exit 0
+  fi
+  mkdir --parents "$state_dir/incidents"
+  dir="$state_dir/incidents/$id"
+  # mkdir is atomic.  An existing directory means the id was dispatched.
+  if ! mkdir "$dir" 2> /dev/null; then
+    log "$id already has a state directory.  Not dispatching it again."
+    exit 0
+  fi
+  state_write "$dir" payload.json "$payload"
+  now="$(date +%s)"
+  deadline=$((now + budget))
+  state_write "$dir" first_dispatched_at "$now"
+  state_write "$dir" attempts 0
+  if ! ends="$(snooze "$id" "$deadline")"; then
+    log "Snoozing $id failed.  Leaving it to page."
+    state_write "$dir" outcome snooze-failed
+    exit 0
+  fi
+  state_write "$dir" snooze_ends "$ends"
+  log "Dispatched $id.  Snoozed until $ends, deadline $deadline."
+  prompt="$(substitute "$payload")"
+  if (($(printf '%s' "$prompt" | wc --bytes) > prompt_max_bytes)); then
+    log "The prompt for $id exceeds $prompt_max_bytes bytes.  Not running the agent."
+    state_write "$dir" outcome failed
+    exit 0
+  fi
+  state_write "$dir" prompt.txt "$prompt"
+  attempts=0
+  while ((attempts < max_attempts && $(date +%s) < deadline)); do
+    rc=0
+    run_agent "$dir" "$((attempts + 1))" || rc=$?
+    if ((rc == 0)); then
+      log "Attempt $((attempts + 1)) for $id succeeded."
+      break
+    fi
+    attempts=$((attempts + 1))
+    state_write "$dir" attempts "$attempts"
+    log "Attempt $attempts for $id exited $rc."
+    # No pid file between attempts, so the keepalive cannot read the gap as a
+    # crash.
+    rm --force "$dir/pid" "$dir/pid_started"
+  done
+  # The keepalive may have moved the outcome on while the agent ran.  Only an
+  # outcome still at running is this dispatch's to finish.
+  outcome="$(state_read "$dir" outcome)"
+  if [[ "$outcome" == "running" ]]; then
+    if ((rc == 0)); then
+      state_write "$dir" outcome success
+    else
+      state_write "$dir" outcome failed
+    fi
+  fi
+  rm --force "$dir/pid" "$dir/pid_started"
+}
+
+# One incident directory.  Called in a subshell so a failure in one cannot
+# stop the others.
+keepalive_one() {
+  local dir="$1"
+  local id outcome pid started started_now now ends first deadline status acks
+  outcome="$(state_read "$dir" outcome)"
+  if [[ "$outcome" != "running" ]]; then
+    return 0
+  fi
+  id="$(basename "$dir")"
+  if [[ -r "$dir/pid" ]]; then
+    pid="$(state_read "$dir" pid)"
+    started="$(state_read "$dir" pid_started)"
+    started_now=""
+    if kill -0 "$pid" 2> /dev/null; then
+      read -r started_now <<< "$(/bin/ps -o lstart= -p "$pid")" || true
+    fi
+    if [[ "$started_now" != "$started" ]]; then
+      # Re-read right before writing.  The dispatch may have just finished.
+      if [[ "$(state_read "$dir" outcome)" == "running" ]]; then
+        state_write "$dir" outcome crashed
+        log "The agent for $id is gone with no outcome.  Marked crashed.  The snooze will lapse."
+      fi
+      return 0
+    fi
+  fi
+  now="$(date +%s)"
+  ends="$(state_read "$dir" snooze_ends)"
+  first="$(state_read "$dir" first_dispatched_at)"
+  deadline=$((first + budget))
+  # A lapsed snooze is never re-armed.  Nothing extends past the deadline.
+  # Before the lead there is nothing to do yet.
+  if ((now >= ends || now >= deadline || now < ends - lead)); then
+    return 0
+  fi
+  if ! status="$(pd_get "incidents/$id" | jq --raw-output '.incident.status')"; then
+    log "Status of $id could not be read.  Skipping this tick."
+    return 0
+  fi
+  case "$status" in
+    resolved)
+      state_write "$dir" outcome resolved
+      log "$id was resolved.  Keepalive stops."
+      return 0
+      ;;
+    triggered)
+      state_write "$dir" outcome lapsed
+      log "$id is triggered again, so its snooze lapsed.  Keepalive stops."
+      return 0
+      ;;
+  esac
+  # Our own snooze shows as an acknowledgement by the same user, so the log
+  # entries decide.  This tool only ever creates snooze_log_entry.  Snoozing
+  # over an ack would turn the ack into a timed re-trigger.
+  if ! acks="$(pd_get "incidents/$id/log_entries" \
+    --data-urlencode "since=$(date --utc --date="@$first" +%Y-%m-%dT%H:%M:%SZ)" \
+    --data-urlencode "limit=100" \
+    | jq '[.log_entries[] | select(.type == "acknowledge_log_entry")] | length')"; then
+    log "Log entries of $id could not be read.  Skipping this tick."
+    return 0
+  fi
+  if ((acks > 0)); then
+    state_write "$dir" outcome acked
+    log "$id was acknowledged.  Keepalive stops."
+    return 0
+  fi
+  if ! ends="$(snooze "$id" "$deadline")"; then
+    log "Re-snoozing $id failed.  Skipping this tick."
+    return 0
+  fi
+  state_write "$dir" snooze_ends "$ends"
+  log "Re-snoozed $id until $ends."
+}
+
+prune() {
+  local dir outcome first now
+  now="$(date +%s)"
+  for dir in "$state_dir"/incidents/*/; do
+    if [[ ! -d "$dir" ]]; then
+      continue
+    fi
+    dir="${dir%/}"
+    outcome="$(state_read "$dir" outcome)"
+    first="$(state_read "$dir" first_dispatched_at)"
+    if [[ -n "$first" && "$outcome" != "running" ]] \
+      && ((now - first > prune_days * 86400)); then
+      rm --recursive --force "$dir"
+    fi
+  done
+}
+
+do_keepalive() {
+  local dir running=0
+  for dir in "$state_dir"/incidents/*/; do
+    if [[ ! -d "$dir" ]]; then
+      continue
+    fi
+    dir="${dir%/}"
+    if [[ "$(state_read "$dir" outcome)" == "running" ]]; then
+      running=1
+    fi
+  done
+  if ((check_only)); then
+    if ((running)); then
+      exit 0
+    fi
+    exit 1
+  fi
+  for dir in "$state_dir"/incidents/*/; do
+    if [[ ! -d "$dir" ]]; then
+      continue
+    fi
+    (keepalive_one "${dir%/}") || true
+  done
+  prune
+}
+
+case "$subcommand" in
+  condition)
+    do_condition
+    ;;
+  run)
+    do_run
+    ;;
+  keepalive)
+    do_keepalive
+    ;;
+esac

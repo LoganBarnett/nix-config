@@ -58,6 +58,14 @@ planner, plan reviewer, developer, code reviewer, and QA loop from
 [[https://dkoontz/minimal-agent-orchestrator][dkoontz/minimal-agent-orchestrator]].  See [[file:operations/claude-code-orchestrator.org][docs/operations/claude-code-orchestrator.org]] for
 additional info.
 
+* PagerDuty pages handled by an LLM agent overnight
+
+~services.pagerduty-auto-llm~ snoozes fresh incidents assigned to a user and
+runs a headless LLM coding agent on them from the always-on work Mac.  The agent
+acks what it can explain, and everything else pages as before.  What to read
+when it stays quiet, when it stops, and when it seems to hold a snooze too
+long is in [[file:operations/pagerduty-auto-llm.org][docs/operations/pagerduty-auto-llm.org]].
+
 * Firefox refusing to start after a deploy
 
 Symptom: Firefox on the Mac exits with "Firefox couldn't load your profile"
