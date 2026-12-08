@@ -4,7 +4,15 @@
     ../nixos-modules/configuration-lens.nix
   ];
   allowUnfreePackagePredicates = [
-    (pkg: builtins.elem (lib.getName pkg) [ "discord" ])
+    (
+      pkg:
+      builtins.elem (lib.getName pkg) [
+        "discord"
+        # nixpkgs 26.11 wraps discord in bubblewrap.  This is the unfree
+        # package underneath.
+        "discord-unwrapped"
+      ]
+    )
   ];
   environment.systemPackages = [
     # Chat but also voice/video.  Works great with games, but can serve many

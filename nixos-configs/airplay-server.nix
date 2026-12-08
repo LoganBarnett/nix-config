@@ -32,12 +32,16 @@
   services.avahi = {
     enable = true;
     # domainName = "${host-id}.proton";
-    nssmdns4 = true; # enable .local name resolution (IPv4)
-    nssmdns6 = true; # enable .local name resolution (IPv6)
-    publish = {
-      enable = true; # publish this host
-      addresses = true; # include addresses
-      workstation = true;
+    # Enable .local name resolution (IPv4)
+    nssmdns4 = true;
+    # Enable .local name resolution (IPv6).
+    nssmdns6 = true;
+    settings.publish = {
+      # Publish this host.
+      disable-publishing = false;
+      # Include addresses.
+      publish-addresses = true;
+      publish-workstation = true;
     };
     # If your sender is on a different VLAN, Avahi can reflect mDNS:
     # reflector = true;  # only if you truly need cross-subnet discovery

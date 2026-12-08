@@ -161,17 +161,22 @@ in
         pkgs.cudaPackages.saxpy
       ];
     })
-    (lib.mkIf (options.services ? comfyui) {
+    # nixpkgs 26.11 ships its own services.comfyui without cudaSupport.  The
+    # guard checks for the option this block sets, not just the module name.
+    (lib.mkIf (options.services ? comfyui.cudaSupport) {
       # This is kind of magical.  See
       # https://nix.dev/manual/nix/2.17/language/values.html?highlight=coerced#attribute-set
       # but basically if the attribute name evaluates to null then the attribute
       # won't exist.  Without this hack, we get `The option `services.comfyui'
       # does not exist.`.  This is a special case and one cannot use null as a
       # key name.
-      services.${if (options.services ? comfyui) then "comfyui" else null} = {
-        package = (if pkgs ? comfyui-cuda then pkgs.comfyui-cuda else null);
-        cudaSupport = true;
-      };
+      services.${
+        if (options.services ? comfyui.cudaSupport) then "comfyui" else null
+      } =
+        {
+          package = (if pkgs ? comfyui-cuda then pkgs.comfyui-cuda else null);
+          cudaSupport = true;
+        };
     })
   ];
   hardware.graphics = {

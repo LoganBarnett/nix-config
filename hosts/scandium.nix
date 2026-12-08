@@ -243,9 +243,7 @@ in
             # Download content from Pixiv.
             pkgs.pxder
             # A 3D printer slicer I really like.  It might work for resin printers
-            # but I know it best for its FFF/FDM support.  This is the vendored
-            # 2.8.0 from overlays/prusa-slicer.nix.  nixpkgs 26.05's 2.9.4 pulls
-            # webkitgtk, which is broken on Darwin.
+            # but I know it best for its FFF/FDM support.
             pkgs.prusa-slicer
             # Yet another chat app.  I guess it is supposed to be secure, but I
             # assume anything going to the Internet is fundamentally insecure to

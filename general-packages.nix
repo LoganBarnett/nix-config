@@ -60,15 +60,6 @@ in
   # Convert media (sound, video). The "-full" suffix brings in all of the
   # codecs one could desire.
   pkgs.ffmpeg-full
-  pkgs.fuse-ext2
-  # (import (builtins.fetchGit {
-  #   # Descriptive name to make the store path easier to identify
-  #   name = "nixpkgs-early-fuse-ext2";
-  #   url = https://github.com/nixos/nixpkgs/;
-  #   rev = "277ea6cac2fca11859ca8a29fafda7af681b4943";
-  # }) {
-  #   inherit system;
-  # }).fuse-ext2
   # Download content from some sites.
   pkgs.gallery-dl
   # macOS doesn't ship with free.

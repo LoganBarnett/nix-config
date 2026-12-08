@@ -1411,14 +1411,16 @@ set ~services.comfyui~ and attributes under it, and this would cause Nix
 evaluation failures for hosts that didn't know about it in their ~nixpkgs~.
 
 First, find or create your ~imports~ for the module in question.  Next, use
-~lib.mkIf~ and check for the existence of the option with ~builtins.hasAttr
-"comfyui" options.services)~.  Then, in the key, allow the key name to evaluate
-to ~null~ based on a check.
+~lib.mkIf~ and check for the option the block sets with ~options.services ?
+comfyui.rocmSupport~.  Check the option, not just the module name.  nixpkgs
+26.11 ships its own ~services.comfyui~ with different options, and a check on
+the name alone matched it.  Then, in the key, allow the key name to evaluate to
+~null~ based on the same check.
 
 #+begin_src nix :results none :exports code
 { lib, options, ... }: {
   imports = [
-    (lib.mkIf (builtins.hasAttr "comfyui" options.services) {
+    (lib.mkIf (options.services ? comfyui.rocmSupport) {
       # This is kind of magical.  See
       # https://nix.dev/manual/nix/2.17/language/values.html?highlight=coerced#attribute-set
       # but basically if the attribute name evaluates to null then the attribute
@@ -1426,11 +1428,11 @@ to ~null~ based on a check.
       # does not exist.`.  This is a special case and one cannot use null as a
       # key name.
       services.${
-        if (builtins.hasAttr "comfyui" options.services)
+        if (options.services ? comfyui.rocmSupport)
         then "comfyui"
         else null
       } = {
-        package = pkgs ? comfyui-rocm;
+        package = (if pkgs ? comfyui-rocm then pkgs.comfyui-rocm else null);
         rocmSupport = true;
       };
     })

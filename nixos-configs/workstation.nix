@@ -32,7 +32,9 @@ let
   # https://wiki.nixos.org/wiki/Node.js#Override_NodeJS_package do not work well
   # because they require the package.json and package-lock.json files to be
   # readily available.
-  github-copilot-cli = pkgs.callPackage ../derivations/github-copilot-cli.nix { };
+  github-copilot-cli =
+    pkgs.callPackage ../derivations/github-copilot-cli.nix
+      { };
   # nix-editor upstream uses cargoLock.lockFile which produces a dangling
   # Cargo.lock symlink in cargo-vendor-dir under Nix >= 2.33.  Rebuild from
   # the flake input source using cargoHash until upstream fixes it.
@@ -139,10 +141,6 @@ in
     github-copilot-cli
     # Manage Jira from the command line, like a scholar.
     pkgs.jira-cli-go
-    # An interactive LLM runner with MCP support.  Written in Go, so no runtime
-    # and weird build dependencies.  It supports various debugging options as
-    # well.  See https://github.com/mark3labs/mcphost for details.
-    pkgs.mcphost
     # Allow surgical edits to static/literal Nix files.  Great for doing things
     # like bumping a version and hash automatically.
     nix-editor

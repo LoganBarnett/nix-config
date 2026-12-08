@@ -75,7 +75,9 @@ in
     # master.  The portal screencast path (the only working option on GNOME
     # Wayland) is only reached when adapter_name is absent.  See
     # nixos-configs/sunshine.nix for the full capture backend history.
-    (lib.mkIf (builtins.hasAttr "comfyui" options.services) {
+    # nixpkgs 26.11 ships its own services.comfyui without rocmSupport.  The
+    # guard checks for the option this block sets, not just the module name.
+    (lib.mkIf (options.services ? comfyui.rocmSupport) {
       # This is kind of magical.  See
       # https://nix.dev/manual/nix/2.17/language/values.html?highlight=coerced#attribute-set
       # but basically if the attribute name evaluates to null then the attribute
@@ -83,10 +85,10 @@ in
       # does not exist.`.  This is a special case and one cannot use null as a
       # key name.
       services.${
-        if (builtins.hasAttr "comfyui" options.services) then "comfyui" else null
+        if (options.services ? comfyui.rocmSupport) then "comfyui" else null
       } =
         {
-          package = pkgs ? comfyui-rocm;
+          package = (if pkgs ? comfyui-rocm then pkgs.comfyui-rocm else null);
           rocmSupport = true;
         };
     })
