@@ -17,7 +17,10 @@
     # select the native macOS dialog on Darwin and fall back to the generic
     # curses interface elsewhere.
     pinentry.package =
-      if pkgs.stdenv.isDarwin then pkgs.pinentry_mac else pkgs.pinentry-curses;
+      if pkgs.stdenv.hostPlatform.isDarwin then
+        pkgs.pinentry_mac
+      else
+        pkgs.pinentry-curses;
     extraConfig = ''
       allow-emacs-pinentry
       allow-loopback-pinentry

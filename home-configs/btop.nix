@@ -5,10 +5,11 @@
 # btop.
 ################################################################################
 { lib, pkgs, ... }: {
-  # home.file.".config/btop/btop.conf".text = lib.optional pkgs.stdenv.isDarwin ''
-  #   # Make this work with Terminal.app
-  #   lowcolor = True
-  # '';
+  # home.file.".config/btop/btop.conf".text =
+  #   lib.optional pkgs.stdenv.hostPlatform.isDarwin ''
+  #     # Make this work with Terminal.app
+  #     lowcolor = True
+  #   '';
 
   # Detect if we're using Terminal.app, as it doesn't support "truecolor".  You
   # can detect if your terminal supports true color with this:

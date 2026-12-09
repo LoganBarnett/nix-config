@@ -7,6 +7,9 @@
 }:
 writeShellApplication {
   name = "nix-store-diagnose";
-  runtimeInputs = [ flock ] ++ lib.optionals stdenv.isDarwin [ lsof ];
+  runtimeInputs = [
+    flock
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ lsof ];
   text = builtins.readFile ../scripts/nix-store-diagnose;
 }

@@ -95,28 +95,33 @@ buildPythonApplication rec {
     # Fix build due to setuptools issue.
     # https://github.com/mypaint/mypaint/pull/1183
     (fetchpatch {
-      url = "https://github.com/mypaint/mypaint/commit/423950bec96d6057eac70442de577364d784a847.patch";
+      url =
+        "https://github.com/mypaint/mypaint/commit/423950bec96d6057eac70442de577364d784a847.patch";
       hash = "sha256-OxJJOi20bFMRibL59zx6svtMrkgeMYyEvbdSXbZHqpc=";
     })
     # https://github.com/mypaint/mypaint/pull/1193
     (fetchpatch {
       name = "python-3.11-compatibility.patch";
-      url = "https://github.com/mypaint/mypaint/commit/032a155b72f2b021f66a994050d83f07342d04af.patch";
+      url =
+        "https://github.com/mypaint/mypaint/commit/032a155b72f2b021f66a994050d83f07342d04af.patch";
       hash = "sha256-EI4WJbpZrCtFMKd6QdXlWpRpIHi37gJffDjclzTLaLc=";
     })
     # Fix drag-n-drop file opening
     (fetchpatch {
-      url = "https://github.com/mypaint/mypaint/commit/66b2ba98bd953afa73d0d6ac71040b14a4ea266b.patch";
+      url =
+        "https://github.com/mypaint/mypaint/commit/66b2ba98bd953afa73d0d6ac71040b14a4ea266b.patch";
       hash = "sha256-4AWXD/JMpNA5otl2ad1ZLVPW49pycuOXGcgfzvj0XEE=";
     })
     # Fix crash with locked layer
     (fetchpatch {
-      url = "https://github.com/mypaint/mypaint/commit/0b720f8867f18acccc8e6ec770a9cc494aa81dcf.patch";
+      url =
+        "https://github.com/mypaint/mypaint/commit/0b720f8867f18acccc8e6ec770a9cc494aa81dcf.patch";
       hash = "sha256-ahYeERiMLA8yKIXQota6/ApAbOW0XwsHO2JkEEMm1Ow=";
     })
     # Refactoring for the following patch to apply.
     (fetchpatch {
-      url = "https://github.com/mypaint/mypaint/commit/d7d2496401a112a178d5fa2e491f0cc7537d24cd.patch";
+      url =
+        "https://github.com/mypaint/mypaint/commit/d7d2496401a112a178d5fa2e491f0cc7537d24cd.patch";
       hash = "sha256-dIW6qWqY96+bsUDQQtGtjENvypnh//Ep3xW+wooCJ14=";
       includes = [
         "gui/colors/hcywheel.py"
@@ -124,7 +129,8 @@ buildPythonApplication rec {
     })
     # Fix crash with hcy wheel masking
     (fetchpatch {
-      url = "https://github.com/mypaint/mypaint/commit/5496b1cd1113fcd46230d87760b7e6b51cc747bc.patch";
+      url =
+        "https://github.com/mypaint/mypaint/commit/5496b1cd1113fcd46230d87760b7e6b51cc747bc.patch";
       hash = "sha256-h+sE1LW04xDU2rofH5KqXsY1M0jacfBNBC+Zb0i6y1w=";
     })
     # Darwin gettext support
@@ -167,8 +173,10 @@ buildPythonApplication rec {
     pycairo
     pygobject3
   ]
-  ++ lib.optional stdenv.isDarwin [ pyobjc-core pyobjc-framework-Cocoa ]
-  ;
+  ++ lib.optional stdenv.hostPlatform.isDarwin [
+    pyobjc-core
+    pyobjc-framework-Cocoa
+  ];
 
   nativeCheckInputs = [
     gtk3
@@ -200,7 +208,9 @@ buildPythonApplication rec {
 
     # Generate a combined loaders.cache for macOS.
     # Use gdk-pixbuf's existing cache as a base, then append librsvg's loader.
-    cat "${gdk-pixbuf}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache" > "$loaders.cache"
+    cat "${
+      gdk-pixbuf
+    }/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache" > "$loaders.cache"
     # Extract just the loader line from librsvg's cache
     if [ -f "${librsvg}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache" ]; then
       grep "^\"" "${librsvg}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache" | \

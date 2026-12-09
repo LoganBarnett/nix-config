@@ -11,7 +11,12 @@
   home-manager.users.logan = import ../home.nix;
   # TODO: Make this configurable such that my client machines require
   # passwords but service machines do not.
-  security.${if !pkgs.stdenv.isDarwin then "sudo.wheelNeedsPassword" else null} =
+  security.${
+    if !pkgs.stdenv.hostPlatform.isDarwin then
+      "sudo.wheelNeedsPassword"
+    else
+      null
+  } =
     true;
   # Left as reference if you want fine-grained settings:
   # security.sudo.extraRules = [
@@ -32,7 +37,7 @@
     # nix-darwin isn't in perfect harmony with NixOS in terms of schema.
     # Conditionally add these if we're not on Darwin.
     // (
-      if !pkgs.stdenv.isDarwin then
+      if !pkgs.stdenv.hostPlatform.isDarwin then
         {
           # Allow this user to sudo.
           extraGroups = [ "wheel" ];

@@ -135,7 +135,7 @@ let
 in
 # Apply only on Linux; agenix uses launchd on Darwin and does not set
 # system.activationScripts at all.
-lib.mkIf (cfg.secrets != { } && !pkgs.stdenv.isDarwin) {
+lib.mkIf (cfg.secrets != { } && !pkgs.stdenv.hostPlatform.isDarwin) {
   system.activationScripts.agenixInstall.text =
     lib.mkForce
       compactInstallSecrets;

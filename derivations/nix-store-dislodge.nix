@@ -15,6 +15,6 @@ writeShellApplication {
     flock
     nix-store-diagnose
   ]
-  ++ lib.optionals stdenv.isDarwin [ lsof ];
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ lsof ];
   text = builtins.readFile ../scripts/nix-store-dislodge;
 }

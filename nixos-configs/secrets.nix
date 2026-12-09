@@ -111,9 +111,9 @@ in
     flake-inputs.agenix.nixosModules.default
     # agenix-rekey now sets _class on its modules, so we must select the
     # correct one for the platform to avoid a class mismatch error.  We use
-    # `system` rather than `pkgs.stdenv.isDarwin` because `pkgs` is not fully
-    # resolved during `imports` evaluation -- using it here risks infinite
-    # recursion since `pkgs` is shaped by the modules being imported.
+    # `system` rather than `pkgs.stdenv.hostPlatform.isDarwin` because `pkgs`
+    # is not fully resolved during `imports` evaluation -- using it here risks
+    # infinite recursion since `pkgs` is shaped by the modules being imported.
     (
       if lib.strings.hasSuffix "-darwin" system then
         flake-inputs.agenix-rekey.darwinModules.default

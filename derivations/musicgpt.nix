@@ -1,12 +1,13 @@
-{ lib
-, stdenv
-, rustPlatform
-, fetchFromGitHub
-, pkg-config
-, openssl
-, alsa-lib
-, pulseaudio
-, darwin
+{
+  lib,
+  stdenv,
+  rustPlatform,
+  fetchFromGitHub,
+  pkg-config,
+  openssl,
+  alsa-lib,
+  pulseaudio,
+  darwin,
 }:
 
 let
@@ -14,9 +15,9 @@ let
   version = "unstable-2025-08-17";
   src = fetchFromGitHub {
     owner = "gabotechs";
-    repo  = "MusicGPT";
-    rev   = "v0.3.28";
-    hash  = "sha256-QKx9JgN1l9o8iifKLP3aVzhWO1qVsrv7vm77ItXiHLo=";
+    repo = "MusicGPT";
+    rev = "v0.3.28";
+    hash = "sha256-QKx9JgN1l9o8iifKLP3aVzhWO1qVsrv7vm77ItXiHLo=";
   };
   cargoHash = "sha256-7dfpuo9vSLnHeqjDrcAlVIy9mPZ1pd0J9lNP9cNvTkQ=";
   linuxInputs = [
@@ -25,15 +26,19 @@ let
   ];
 in
 rustPlatform.buildRustPackage {
-  inherit pname version src cargoHash;
+  inherit
+    pname
+    version
+    src
+    cargoHash
+    ;
   nativeBuildInputs = [
     pkg-config
   ];
   buildInputs = [
     openssl
   ]
-    ++ lib.optionals stdenv.isLinux linuxInputs
-  ;
+  ++ lib.optionals stdenv.hostPlatform.isLinux linuxInputs;
   # Force using system OpenSSL via pkg-config (no vendored build).
   OPENSSL_NO_VENDOR = "1";
   OPENSSL_LIB_DIR = "${openssl.out}/lib";

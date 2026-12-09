@@ -22,7 +22,7 @@ writeShellApplication {
     gnugrep
     jq
   ]
-  ++ lib.optionals stdenv.isDarwin [ lsof ]
-  ++ lib.optionals stdenv.isLinux [ procps ];
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ lsof ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [ procps ];
   text = builtins.readFile ./claude-dislodge;
 }

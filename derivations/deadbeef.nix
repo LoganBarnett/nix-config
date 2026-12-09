@@ -51,11 +51,11 @@
   osdSupport ? true,
   dbus,
   # output plugins
-  alsaSupport ? stdenv.isLinux,
+  alsaSupport ? stdenv.hostPlatform.isLinux,
   alsa-lib,
-  pulseSupport ? config.pulseaudio or stdenv.isLinux,
+  pulseSupport ? config.pulseaudio or stdenv.hostPlatform.isLinux,
   libpulseaudio,
-  pipewireSupport ? stdenv.isLinux,
+  pipewireSupport ? stdenv.hostPlatform.isLinux,
   pipewire,
   # effect plugins
   resamplerSupport ? true,
@@ -158,10 +158,9 @@ clangStdenv.mkDerivation {
   ++ optionals remoteSupport [
     curl
   ]
-  ++ optionals stdenv.isDarwin [
+  ++ optionals stdenv.hostPlatform.isDarwin [
     libblocksruntime
-  ]
-  ;
+  ];
 
   nativeBuildInputs = [
     autoconf
@@ -180,7 +179,7 @@ clangStdenv.mkDerivation {
     ./autogen.sh
   '';
 
-  configureFlags = lib.optionals stdenv.isDarwin [
+  configureFlags = lib.optionals stdenv.hostPlatform.isDarwin [
     "--disable-lfm"
   ];
 
@@ -195,69 +194,68 @@ clangStdenv.mkDerivation {
     substituteInPlace external/ddb_dsp_libretro/Makefile.am \
       --replace-quiet "-msse3 " ""
   ''
-    + lib.optionalString stdenv.isDarwin ''
-      # Darwin: libdispatch is part of libSystem; there is no separate
-      # -ldispatch. Remove -ldispatch from all Makefiles so plugins like lastfm
-      # link.
-      grep --recursive --files-with-matches -- '-ldispatch' \
-        | while read -r f; do
-          substituteInPlace "$f" --replace-warn '-ldispatch' ""
-        done
+  + lib.optionalString stdenv.hostPlatform.isDarwin ''
+    # Darwin: libdispatch is part of libSystem; there is no separate
+    # -ldispatch. Remove -ldispatch from all Makefiles so plugins like lastfm
+    # link.
+    grep --recursive --files-with-matches -- '-ldispatch' \
+      | while read -r f; do
+        substituteInPlace "$f" --replace-warn '-ldispatch' ""
+      done
 
 
-      substituteInPlace src/streamer.c --replace-fail 'coreaudio.h' "plugins/coreaudio/coreaudio.h"
-    ''
+    substituteInPlace src/streamer.c --replace-fail 'coreaudio.h' "plugins/coreaudio/coreaudio.h"
+  ''
 
+  #       substituteInPlace src/main.c \
+  #         --replace-fail '#include "conf.h"' \
+  # '#include "conf.h"
+  # #ifdef __APPLE__
+  # void cocoautil_get_cache_path(char *buf, size_t size);
+  # void cocoautil_get_application_support_path(char *buf, size_t size);
+  # #endif
+  # '
+  #     + lib.optionalString stdenv.hostPlatform.isDarwin ''
+  #       # Make main.c see the CoreAudio plugin headers
+  #       substituteInPlace src/main.c \
+  #         --replace-fail '#ifdef __APPLE__' '#ifdef __APPLE__
+  # #include "../plugins/coreaudio/coreaudio.h"
+  # '
+  #    ''
+  # + lib.optionalString stdenv.hostPlatform.isDarwin ''
+  #   # Provide a stub for cocoautil_get_cache_path, which is referenced
+  #   # from src/main.c in macOS builds but not declared/defined in this
+  #   # autotools build.
+  #   cat > cocoautil_stub.h <<'EOF'
+  #   #include <stddef.h>
+  #   #include <limits.h>
+  #   #include <stdlib.h>
+  #   #include <string.h>
+  #   #include <stdio.h>
 
-#       substituteInPlace src/main.c \
-#         --replace-fail '#include "conf.h"' \
-# '#include "conf.h"
-# #ifdef __APPLE__
-# void cocoautil_get_cache_path(char *buf, size_t size);
-# void cocoautil_get_application_support_path(char *buf, size_t size);
-# #endif
-# '
-#     + lib.optionalString stdenv.isDarwin ''
-#       # Make main.c see the CoreAudio plugin headers
-#       substituteInPlace src/main.c \
-#         --replace-fail '#ifdef __APPLE__' '#ifdef __APPLE__
-# #include "../plugins/coreaudio/coreaudio.h"
-# '
-#    ''
-    # + lib.optionalString stdenv.isDarwin ''
-    #   # Provide a stub for cocoautil_get_cache_path, which is referenced
-    #   # from src/main.c in macOS builds but not declared/defined in this
-    #   # autotools build.
-    #   cat > cocoautil_stub.h <<'EOF'
-    #   #include <stddef.h>
-    #   #include <limits.h>
-    #   #include <stdlib.h>
-    #   #include <string.h>
-    #   #include <stdio.h>
-
-    #   static inline void cocoautil_get_cache_path(char *buf, size_t bufsize) {
-    #       const char *home = getenv("HOME");
-    #       if (!home || !*home) {
-    #           const char *fallback = "/tmp";
-    #           if (bufsize > 0) {
-    #               strncpy(buf, fallback, bufsize - 1);
-    #               buf[bufsize - 1] = '\0';
-    #           }
-    #           return;
-    #       }
-    #       if (bufsize > 0) {
-    #           int n = snprintf(buf, bufsize, "%s/Library/Caches/DeaDBeeF", home);
-    #           if (n < 0 || (size_t)n >= bufsize) {
-    #               buf[bufsize - 1] = '\0';
-    #           }
-    #       }
-    #   }
-    #   EOF
-    # ''
+  #   static inline void cocoautil_get_cache_path(char *buf, size_t bufsize) {
+  #       const char *home = getenv("HOME");
+  #       if (!home || !*home) {
+  #           const char *fallback = "/tmp";
+  #           if (bufsize > 0) {
+  #               strncpy(buf, fallback, bufsize - 1);
+  #               buf[bufsize - 1] = '\0';
+  #           }
+  #           return;
+  #       }
+  #       if (bufsize > 0) {
+  #           int n = snprintf(buf, bufsize, "%s/Library/Caches/DeaDBeeF", home);
+  #           if (n < 0 || (size_t)n >= bufsize) {
+  #               buf[bufsize - 1] = '\0';
+  #           }
+  #       }
+  #   }
+  #   EOF
+  # ''
   ;
 
   # Make sure our stub we made in the postPatch for Darwin is used.
-  # NIX_CFLAGS_COMPILE = lib.optionalString stdenv.isDarwin "-include cocoautil_stub.h";
+  # NIX_CFLAGS_COMPILE = lib.optionalString stdenv.hostPlatform.isDarwin "-include cocoautil_stub.h";
 
   NIX_CFLAGS_COMPILE = lib.concatStringsSep " " [
     # Existing dispatch bits you already added, keep those:

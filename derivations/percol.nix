@@ -1,4 +1,5 @@
-{ lib, pkgs, ... }: pkgs.python3.pkgs.buildPythonApplication rec {
+{ lib, pkgs, ... }:
+pkgs.python3.pkgs.buildPythonApplication rec {
   pname = "percol";
   version = "0.1.0";
   format = "other";
@@ -19,18 +20,28 @@
     ${pkgs.python3.interpreter} setup.py build
   '';
 
-  dependencies = with pkgs.python3Packages; [
-    six
-  ] ++
-    # cmigemo is marked as broken for Darwin.  Percol seems fine without it on
-    # Darwin.
-    (if stdenv.isDarwin then [] else [ pkgs.python3Packages.cmigemo ]);
+  dependencies =
+    with pkgs.python3Packages;
+    [
+      six
+    ]
+    ++
+      # cmigemo is marked as broken for Darwin.  Percol seems fine without it on
+      # Darwin.
+      (
+        if stdenv.hostPlatform.isDarwin then
+          [ ]
+        else
+          [ pkgs.python3Packages.cmigemo ]
+      );
 
   installPhase = ''
     ${pkgs.python3.interpreter} setup.py install --prefix="$out"
     for i in "$out/bin"/*; do
     head -n 1 "$i" | grep -E '[/ ]python( |$)' && {
-      wrapProgram "$i" --prefix PYTHONPATH : "$PYTHONPATH:$out/${pkgs.python3.sitePackages}"
+      wrapProgram "$i" --prefix PYTHONPATH : "$PYTHONPATH:$out/${
+        pkgs.python3.sitePackages
+      }"
     } || true
     done
   '';
@@ -38,7 +49,8 @@
   doCheck = false;
 
   meta = {
-    description = "Adds flavor of interactive selection to the traditional pipe concept on UNIX";
+    description =
+      "Adds flavor of interactive selection to the traditional pipe concept on UNIX";
     homepage = "https://github.com/mooz/percol/";
     license = lib.licenses.mit;
     platforms = lib.platforms.unix;

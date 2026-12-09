@@ -159,10 +159,10 @@ in
     # Print an ISO-8601 timestamp for a named US timezone abbreviation.
     tzdate
   ]
-  ++ lib.optionals pkgs.stdenv.isDarwin [
+  ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
     flake-inputs.metalps.packages.${system}.cli
   ]
-  ++ lib.optionals pkgs.stdenv.isLinux [
+  ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
     # Allow normal, mortal user sessions to look at disks - it's crazy how hard
     # this is to do.
     pkgs.bindfs
