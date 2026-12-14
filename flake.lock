@@ -4557,11 +4557,11 @@
         "rust-overlay": "rust-overlay_36"
       },
       "locked": {
-        "lastModified": 1791244833,
-        "narHash": "sha256-WOD4RkmUggFMS7d3iFLWZXfVLh7Bk8IqFRbQexZHCQE=",
+        "lastModified": 1791596940,
+        "narHash": "sha256-g81AHI3tjBrPjy/1zB5KuYjNFE22BjHdWiYpfk3vgkE=",
         "owner": "LoganBarnett",
         "repo": "sonify-health",
-        "rev": "d7c851e4d4902a31af062ae9afbe2f1b42a27604",
+        "rev": "4448614898d7cce5a31843bcdda4268d393ca92d",
         "type": "github"
       },
       "original": {
