@@ -45,10 +45,10 @@ in
             pkg:
             builtins.elem (lib.getName pkg) [
               "claude-code"
+              "devin-desktop"
               "example-unfree-package"
               "terraform"
               "unrar"
-              "windsurf"
             ]
           )
         ];
@@ -146,8 +146,8 @@ in
           # Try out terraform changes, including checking on HCP workspaces, which
           # can really speed up coding agent usage.
           pkgs.terraform
-          # Let machines write the machine instructions.
-          pkgs.windsurf
+          # Let machines write the machine instructions.  Formerly Windsurf.
+          pkgs.devin-desktop
           # `jq` but for YAML.  The `yq` (no suffix) is a Python app which
           # converts YAML into JSON and then back again if desired.  So it
           # requires `jq` for operations.  This `yq` is standalone and can work
