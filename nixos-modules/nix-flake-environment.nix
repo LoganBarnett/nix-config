@@ -49,6 +49,11 @@ in
       # "L+ ${nixpkgs2111Path} - - - - ${nixpkgs-2111}"
     ];
   })
+  # Without tmpfiles, nothing creates ${nixpkgsPath}, and <nixpkgs> falls
+  # through to the stale root channel.  Link it via /etc instead.
+  (lib.optionalAttrs (!(options ? systemd)) {
+    environment.etc."nixpkgs/channels/nixpkgs".source = nixpkgs;
+  })
   {
     nix = {
       # Enable flakes and new 'nix' command.
