@@ -14,11 +14,11 @@
   # form; overlays/claude-code.nix hands them to the vendored nixpkgs
   # derivation as its manifest.
   claude-code = {
-    version = "2.1.304";
-    aarch64-darwin.hash = "sha256-1NIeKWoFUGi+g6nNB1OBfrUDMjPWxHHMYEkXRXZkQcU=";
-    x86_64-darwin.hash = "sha256-BRaT6mZE8pvG2fOmddmUZKBLRgh+8p9dkrCc2Fp6f3U=";
-    x86_64-linux.hash = "sha256-DzRo+ihfESZQ/rO+wpE0Jbe6XIPNTrQRtcdbQIZBa7Y=";
-    aarch64-linux.hash = "sha256-PfD0FsURyX2Nh+dI7vf3tHnbG1MCCeU76+Ueij5KDm0=";
+    version = "2.1.347";
+    aarch64-darwin.hash = "sha256-xOwZCooDB8DFQk9DswfIfHO1V4I7/BFcmHkRcMoWD6E=";
+    x86_64-darwin.hash = "sha256-HR14vJrrc4lP87W9rWKIHVDhNNtMzAmnK0Rv7K0Dbuc=";
+    x86_64-linux.hash = "sha256-SKOi3F0uOEaKB7veJZCwQ8GFqpmoFoyAjrhDcyCNUz4=";
+    aarch64-linux.hash = "sha256-p3klkvPEBwlfjMloiwPUCVV1UJFCdeNjSymXcIZyeko=";
   };
 
   # opencode is built from source via the vendored derivation
