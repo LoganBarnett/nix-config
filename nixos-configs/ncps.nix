@@ -16,6 +16,8 @@ let
   dataDir = "/tank/data/ncps/data";
 in
 {
+  imports = [ ./nix-cache-nginx.nix ];
+
   services.ncps = {
     enable = true;
     # Usage statistics phone home by default.

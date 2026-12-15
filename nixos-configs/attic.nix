@@ -84,6 +84,8 @@ let
   };
 in
 {
+  imports = [ ./nix-cache-nginx.nix ];
+
   age.secrets.attic-server-jwt-environment-file = {
     generator.script = "attic-server-jwt-environment-file";
   };
