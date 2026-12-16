@@ -1,6 +1,7 @@
 GEM
   remote: https://rubygems.org/
   specs:
+    abbrev (0.1.2)
     aws-eventstream (1.1.1)
     aws-partitions (1.432.0)
     aws-sdk (3.0.2)
@@ -1055,6 +1056,7 @@ GEM
       aws-sdk-kms
     highline (2.0.3)
     jmespath (1.4.0)
+    logger (1.7.0)
     mini_portile2 (2.8.5)
     nokogiri (1.16.3)
       mini_portile2 (~> 2.8.2)
@@ -1066,10 +1068,12 @@ PLATFORMS
   ruby
 
 DEPENDENCIES
+  abbrev
   aws-sdk
   base64
   hiera-eyaml
   hiera-eyaml-kms
+  logger
   nokogiri
 
 BUNDLED WITH

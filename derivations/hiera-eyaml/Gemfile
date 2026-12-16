@@ -11,10 +11,16 @@
 
 source 'https://rubygems.org'
 
+# Ruby 3.4 moved abbrev out of the default gems, and highline 2.0.3 (via
+# hiera-eyaml) requires it without declaring it.
+gem 'abbrev'
 gem 'aws-sdk'
 # Ruby 3.4 moved base64 out of the default gems, and hiera-eyaml 3.2.1 requires
 # it without declaring it.
 gem 'base64'
 gem 'hiera-eyaml'
 gem 'hiera-eyaml-kms'
+# Ruby 4.0 moves logger out of the default gems, and aws-sdk-core 3.113.0
+# requires it without declaring it.  3.4 warns about this on every run.
+gem 'logger'
 gem 'nokogiri'
