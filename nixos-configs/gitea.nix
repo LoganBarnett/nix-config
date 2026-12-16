@@ -54,7 +54,6 @@ in
     };
     settings = {
       server = {
-        DOMAIN = domain;
         # This defaults to using HTTP.  Probably because the defaults don't
         # expect an easy HTTPS reverse proxy configuration.
         ROOT_URL = "https://${domain}/";
@@ -100,11 +99,12 @@ in
             USE_SSL = true;
             START_TLS = false;
             BIND_DN = "uid=${host-id}-${service}-service,ou=users,${base-dn}";
-            BIND_PASSWORD = "@${
-              config.age.secrets."${ldapServiceUser}-ldap-password".path
-            }";
+            BIND_PASSWORD =
+              "@${config.age.secrets."${ldapServiceUser}-ldap-password".path}";
             USER_BASE = "ou=users,${base-dn}";
-            USER_FILTER = "(&(memberOf=cn=gitea-users,ou=groups,${base-dn})(objectClass=person)(uid=%s))";
+            USER_FILTER = "(&(memberOf=cn=gitea-users,ou=groups,${
+              base-dn
+            })(objectClass=person)(uid=%s))";
             ADMIN_FILTER = "(memberOf=cn=gitea-admins,ou=groups,${base-dn})";
             ATTRIBUTE_USERNAME = "uid";
             ATTRIBUTE_NAME = "cn";
@@ -237,7 +237,9 @@ in
       in
       ''
         # Check if LDAP auth source already exists.
-        AUTH_ID=$(${giteaBin} --config ${appIni} admin auth list | grep "LDAP" | awk '{print $1}')
+        AUTH_ID=$(${giteaBin} --config ${
+          appIni
+        } admin auth list | grep "LDAP" | awk '{print $1}')
 
         if [ -n "$AUTH_ID" ]; then
           COMMAND="update-ldap"
@@ -261,7 +263,9 @@ in
             config.age.secrets."${ldapServiceUser}-ldap-password".path
           })" \
           --user-search-base "ou=users,${base-dn}" \
-          --user-filter "(&(memberOf=cn=gitea-users,ou=groups,${base-dn})(objectClass=person)(uid=%s))" \
+          --user-filter "(&(memberOf=cn=gitea-users,ou=groups,${
+            base-dn
+          })(objectClass=person)(uid=%s))" \
           --admin-filter "(memberOf=cn=gitea-admins,ou=groups,${base-dn})" \
           --username-attribute uid \
           --firstname-attribute cn \

@@ -228,13 +228,14 @@ in
         ];
       in
       {
-        # Make it so Nextcloud can always find its admin password.
         inherit after;
         requires = after;
         serviceConfig = {
           LoadCredential = [
             "nextcloud-service-ldap-password:${
-              config.age.secrets."${host-id}-nextcloud-service-ldap-password".path
+              config.age.secrets."${
+                host-id
+              }-nextcloud-service-ldap-password".path
             }"
           ];
         };
@@ -272,7 +273,9 @@ in
         serviceConfig = {
           LoadCredential = [
             "nextcloud-service-ldap-password:${
-              config.age.secrets."${host-id}-nextcloud-service-ldap-password".path
+              config.age.secrets."${
+                host-id
+              }-nextcloud-service-ldap-password".path
             }"
           ];
         };
@@ -281,7 +284,8 @@ in
         script =
           let
             uid = "uid=${host-id}-nextcloud-service,ou=users,dc=proton,dc=org";
-            passwordPath = "/run/credentials/nextcloud-custom-config.service/nextcloud-service-ldap-password";
+            passwordPath =
+              "/run/credentials/nextcloud-custom-config.service/nextcloud-service-ldap-password";
             ldapHost = "ldap.${facts.network.domain}";
             script = pkgs.writeShellApplication {
               name = "nextcloud-ldap-configure";
@@ -381,7 +385,9 @@ in
       };
       script = ''
         mkdir -p "${data-dir}/data"
-        ln -sfn /tank/data/nextcloud-shared-media "${data-dir}/data/shared-media"
+        ln -sfn /tank/data/nextcloud-shared-media "${
+          data-dir
+        }/data/shared-media"
         chown nextcloud:nextcloud "${data-dir}/data/shared-media"
       '';
     };

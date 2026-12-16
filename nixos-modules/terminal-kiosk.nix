@@ -33,18 +33,28 @@ let
   # Build a kmscon config directory that mirrors the global kmscon settings.
   # We need our own copy so we can override ExecStart for autologin on just
   # the kiosk TTY while keeping the same font/rendering configuration.
+  # The key rendering copies the nixpkgs kmscon module.  A false boolean
+  # becomes a no- prefixed key.
   kioskKmsconConfig = pkgs.writeTextDir "kmscon.conf" (
-    lib.concatStringsSep "\n" (
-      lib.optionals (kmsconCfg.fonts != null) (
-        map (f: "font-name=${f.name}") kmsconCfg.fonts
+    lib.generators.toKeyValue
+      {
+        mkKeyValue =
+          k: v:
+          if lib.isBool v then
+            (lib.optionalString (!v) "no-") + k
+          else
+            "${k}=${toString v}";
+      }
+      (
+        lib.filterAttrs (_: v: v != null) (
+          kmsconCfg.config
+          // {
+            # kmscon 9.3 powers off the display after 600 seconds without
+            # input.  A kiosk never receives input.
+            dpms-timeout = 0;
+          }
+        )
       )
-      ++ [
-        kmsconCfg.extraConfig
-        # kmscon 9.3 powers off the display after 600 seconds without input.
-        # A kiosk never receives input.
-        "dpms-timeout=0"
-      ]
-    )
   );
   wrapperScript = pkgs.writeShellApplication {
     name = "terminal-kiosk-shell";
@@ -200,16 +210,17 @@ in
     # Use kmscon for truecolor and TTF font support on all VTs.
     services.kmscon = {
       enable = true;
-      hwRender = true;
-      fonts = [
-        {
-          name = "JetBrainsMono Nerd Font";
-          package = pkgs.nerd-fonts.jetbrains-mono;
-        }
-      ];
-      extraConfig = "font-size=14";
-      extraOptions = "--term xterm-256color";
+      config = {
+        hwaccel = true;
+        font-name = "JetBrainsMono Nerd Font";
+        font-size = 14;
+        term = "xterm-256color";
+      };
     };
+    # kmscon finds the font through fontconfig.
+    fonts.packages = [ pkgs.nerd-fonts.jetbrains-mono ];
+    # kmscon refuses hwaccel without the Mesa driver path this provides.
+    hardware.graphics.enable = true;
 
     # Override the kmscon VT on the kiosk TTY to autologin.  Other TTYs
     # use the unmodified kmsconvt@ template and show a normal login prompt.
@@ -225,9 +236,8 @@ in
           # Clear the inherited ExecStart before setting a new one.
           ""
           (lib.concatStringsSep " " [
-            "${pkgs.kmscon}/bin/kmscon"
+            (lib.getExe kmsconCfg.package)
             "\"--vt=%I\""
-            (lib.optionalString kmsconCfg.hwRender "--hwaccel")
             kmsconCfg.extraOptions
             "--seats=seat0"
             "--no-switchvt"
