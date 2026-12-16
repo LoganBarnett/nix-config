@@ -93,8 +93,8 @@
   };
 
   yt-dlp = {
-    version = "2026.03.17";
-    hash = "sha256-A4LUCuKCjpVAOJ8jNoYaC3mRCiKH0/wtcsle0YfZyTA=";
+    version = "2026.12.12";
+    hash = "sha256-5cO2Eoym8PiAx0fk77C59Yrlk2+YcVaSwNdH7OT4Vzg=";
   };
 
   ghostty-bin = {
