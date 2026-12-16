@@ -57,8 +57,10 @@ in
     ../nixos-configs/sftpgo.nix
     ../nixos-modules/stalwart.nix
     ../nixos-configs/stalwart.nix
-    ../nixos-configs/sonify-health-silicon.nix
-    ../nixos-configs/sonify-health-goss.nix
+    # Disable until we can fix the Elm build issue that is probably coming from
+    # an unfinished 26.11 nixpkgs upgrade.
+    # ../nixos-configs/sonify-health-silicon.nix
+    # ../nixos-configs/sonify-health-goss.nix
     ../nixos-configs/nix-builder-provide.nix
     ../nixos-modules/linux-host.nix
     # This is a naughty module in that it also includes its config.  Next chance
