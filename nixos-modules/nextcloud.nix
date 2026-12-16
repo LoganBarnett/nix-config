@@ -70,14 +70,10 @@ in
     backupData = true;
   };
   age.secrets = {
+    # Consumed by nextcloud-admin-ensure below.
     nextcloud-admin-password = {
       # See secrets.nix for where this is declared.
       generator.script = "long-passphrase";
-      # Due to startup ordering issues, this might need to be done manually with
-      # chgrp.  That being said, some systemd unit dependency declaration
-      # ("wants agenix" perhaps?) could fix this.
-      group = "nextcloud";
-      mode = "0440";
       rekeyFile = ../secrets/nextcloud-admin-pass.age;
     };
   };
@@ -121,11 +117,6 @@ in
     # whole new process, it just uses HTTPS directly.
     https = true;
     config = {
-      # This defaults to root.  It's pretty much documented everywhere as
-      # "admin".
-      # adminuser = "root";
-      adminuser = "admin";
-      adminpassFile = config.age.secrets.nextcloud-admin-password.path;
       # dbtype = "sqlite";
       dbtype = "pgsql";
       dbuser = "nextcloud";
@@ -238,6 +229,54 @@ in
               }-nextcloud-service-ldap-password".path
             }"
           ];
+        };
+      };
+    # nixpkgs installs Nextcloud with no admin account since
+    # https://github.com/NixOS/nixpkgs/pull/571775 removed adminuser and
+    # adminpassFile.  This creates the account once the install exists and
+    # never touches it again, which is what those options did.
+    nextcloud-admin-ensure =
+      let
+        # Nextcloud's own default name is root.  Everything documents admin.
+        adminUser = "admin";
+        passwordPath =
+          "/run/credentials/nextcloud-admin-ensure.service/admin-password";
+        after = [
+          "run-agenix.d.mount"
+          "nextcloud-setup.service"
+        ];
+        script = pkgs.writeShellApplication {
+          name = "nextcloud-admin-ensure";
+          runtimeInputs = [
+            config.services.nextcloud.occ
+            pkgs.coreutils
+          ];
+          text = ''
+            if nextcloud-occ user:info ${adminUser} > /dev/null 2>&1; then
+              echo "User ${adminUser} exists.  Leaving it alone."
+              exit 0
+            fi
+            OC_PASS="$(cat ${passwordPath})" \
+              nextcloud-occ user:add \
+                --password-from-env \
+                --group admin \
+                ${adminUser}
+          '';
+        };
+      in
+      {
+        inherit after;
+        requires = after;
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          Type = "oneshot";
+          # occ must run as the owner of config.php, and the wrapper only
+          # switches users when it is not already nextcloud.
+          User = "nextcloud";
+          LoadCredential = [
+            "admin-password:${config.age.secrets.nextcloud-admin-password.path}"
+          ];
+          ExecStart = lib.getExe script;
         };
       };
     # To do "dynamic" configuration like we do here, see:
