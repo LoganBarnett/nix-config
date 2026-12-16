@@ -78,17 +78,14 @@
 
     flake-sync-status = {
       url = "github:LoganBarnett/flake-sync-status";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
     # Allow Flatpak usage, specifically so we can install Roblox via Sober.
     flatpaks.url = "github:in-a-dil-emma/declarative-flatpak/latest";
     garage-queue = {
       url = "github:LoganBarnett/garage-queue";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
     hash-color = {
       url = "github:LoganBarnett/hash-color?ref=main";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
     # https://github.com/LoganBarnett/hodix
     # The modules proton moves onto, one service at a time.
@@ -106,7 +103,6 @@
 
     loku = {
       url = "github:LoganBarnett/loku";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
     mac-app-util = {
       url = "github:hraban/mac-app-util";
@@ -225,7 +221,6 @@
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     hyuqueue = {
       url = "github:LoganBarnett/hyuqueue";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
     home-manager = {
       url = "github:nix-community/home-manager/release-26.11";
@@ -237,7 +232,6 @@
     };
     org-wiki = {
       url = "github:LoganBarnett/org-wiki";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
     proc-siding = {
       url = "github:LoganBarnett/proc-siding";
@@ -256,7 +250,6 @@
 
     sonify-health = {
       url = "github:LoganBarnett/sonify-health";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
     sytter = {
       url = "github:LoganBarnett/sytter";
