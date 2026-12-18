@@ -27,7 +27,12 @@ in
     flake-inputs.sytter.darwinModules.default
   ];
   nixpkgs.overlays = [
-    flake-inputs.sytter.overlays.default
+    # sytter's overlay builds it against this host's nixpkgs.  The flake
+    # package builds against the nixpkgs sytter pins and is tested with.
+    (final: prev: {
+      sytter =
+        flake-inputs.sytter.packages.${final.stdenv.hostPlatform.system}.default;
+    })
   ];
   # vpn-reconcile on PATH so it can be run by hand.
   environment.systemPackages = [ vpn-reconcile ];

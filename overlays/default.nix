@@ -22,6 +22,7 @@
   (import ./element-desktop.nix)
   # (import ./crystal.nix)
   (import ./hiera-eyaml.nix)
+  (import ./llama-cpp.nix)
   (import ./lastversion.nix)
   (import ./percol.nix)
   (import ./rush-parallel.nix)

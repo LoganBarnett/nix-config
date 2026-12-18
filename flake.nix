@@ -254,7 +254,6 @@
     sytter = {
       url = "github:LoganBarnett/sytter";
       # url = "git+ssh://git@gitea.proton:2222/logan/sytter";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
