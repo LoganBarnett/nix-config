@@ -974,11 +974,11 @@
         "rust-template": "rust-template"
       },
       "locked": {
-        "lastModified": 1793667342,
-        "narHash": "sha256-PUMmEaLphh3eYmuo24ErlHyZlGPkBSl3//PUczBCbr8=",
+        "lastModified": 1797700611,
+        "narHash": "sha256-Q/kyuT6SsCT7WLIB4/vtXe9DVRV9i5xMVA0khf0G4xU=",
         "owner": "LoganBarnett",
         "repo": "emacs-config",
-        "rev": "932131e38ea744b4cf96a1476cc3f407f82ec0c9",
+        "rev": "fe9b3d4d75995cc391827e89c569de48a082ca28",
         "type": "github"
       },
       "original": {
@@ -996,11 +996,11 @@
         "nixpkgs-stable": "nixpkgs-stable_2"
       },
       "locked": {
-        "lastModified": 1771407094,
-        "narHash": "sha256-2p8AhHeKzLvl8JUJhb0iafar02RHzV5+HXXbbD8oxC4=",
+        "lastModified": 1797690447,
+        "narHash": "sha256-008sFkPE5F+7ltd5GNW7AnXSNzt8DTo1U5SK+/CpuKk=",
         "owner": "nix-community",
         "repo": "emacs-overlay",
-        "rev": "0b9d922ef38020d0437dfcf7f922f6eae3cb1327",
+        "rev": "bb161af6f37ddfbcd91df28962a1d6b17e777fb1",
         "type": "github"
       },
       "original": {
@@ -1019,15 +1019,16 @@
         "rust-overlay": "rust-overlay_5"
       },
       "locked": {
-        "lastModified": 1783638760,
-        "narHash": "sha256-UO1OdIlbmbR1MOj9Q94uBv394G20DQrwjQmSF/ppBDE=",
-        "owner": "ArthurHeymans",
+        "lastModified": 1795376446,
+        "narHash": "sha256-ZYku/AAp0NCWvTIg0XjQ4p8ODUE92LFADyd5Tg8WeLw=",
+        "owner": "LoganBarnett",
         "repo": "emacs-tramp-rpc",
-        "rev": "52d2334b09b57bbe3f7173f9b50d4ceea196fe0d",
+        "rev": "e19403f9b06a8fc739c54e7c32961ad080cc92c6",
         "type": "github"
       },
       "original": {
-        "owner": "ArthurHeymans",
+        "owner": "LoganBarnett",
+        "ref": "fix/msgpack-arity-check",
         "repo": "emacs-tramp-rpc",
         "type": "github"
       }
@@ -2455,16 +2456,16 @@
     },
     "nixpkgs-stable_2": {
       "locked": {
-        "lastModified": 1767313136,
-        "narHash": "sha256-16KkgfdYqjaeRGBaYsNrhPRRENs0qzkQVUooNHtoy2w=",
+        "lastModified": 1797538450,
+        "narHash": "sha256-L+QR2/Mrnz3s/osFfYnHwhWvRuLm4gRwi0CdcWtnN8Y=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "ac62194c3917d5f474c1a844b6fd6da2db95077d",
+        "rev": "d33083e70a19ddc785e800fe616d5458c4651efb",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixos-25.05",
+        "ref": "nixos-26.11",
         "repo": "nixpkgs",
         "type": "github"
       }
