@@ -235,25 +235,23 @@ in
   # Binary for incremental parsing of various languages for Emacs.
   pkgs.tree-sitter
   # LaTeX is for rendering a number of diagrams and documents.
-  # scheme-full is way too big. Use scheme-basic and pull in other modules
-  # selectively. See
-  # https://nixos.org/manual/nixpkgs/stable/#sec-language-texlive for
-  # additional information on LaTeX installation.
-  # pkgs.texlive.combined.scheme-basic
-  (pkgs.texlive.combine {
-    inherit (pkgs.texlive)
+  # texliveSmall is scheme-small.  scheme-full is way too big, so extra
+  # modules are pulled in selectively.  See
+  # https://nixos.org/manual/nixpkgs/stable/#sec-language-texlive-user-guide
+  # for additional information on LaTeX installation.
+  (pkgs.texliveSmall.withPackages (
+    ps: with ps; [
       algorithms
       # Business cards.
       bizcard
       capt-of
       # Circuit diagram support.
       circuitikz
-      scheme-small
-      # SI units (metric?).
+      # SI units.
       siunitx
       wrapfig
-      ;
-  })
+    ]
+  ))
   # Some folks still use rar for an archive format. This lets us decompress
   # those archives.
   pkgs.unrar
