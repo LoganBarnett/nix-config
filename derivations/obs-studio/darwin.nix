@@ -110,6 +110,14 @@ in
     "-DENABLE_SYPHON=OFF"
     "-DENABLE_VIRTUALCAM=OFF"
     "-DENABLE_VLC=OFF" # LibVLC isn't packaged for Darwin
+    # Swift 6.4 propagates the macOS 27 SDK.  That math.h leaves INFINITY and
+    # NAN to float.h when modules are on.  Clang's float.h omits them in strict
+    # C17 and C++17.  GNU mode lets the Objective-C and Objective-C++ SDK
+    # modules build.
+    "-DCMAKE_OBJC_EXTENSIONS=ON"
+    "-DCMAKE_OBJCXX_EXTENSIONS=ON"
+    # Swift 6.4 and the macOS 27 SDK raise new warnings in libobs-metal.
+    "-DCMAKE_COMPILE_WARNING_AS_ERROR=OFF"
   ];
 
   buildPhase = ''
@@ -169,7 +177,9 @@ in
        "$script_modules/"
 
     ${lib.optionalString browserSupport ''
-      cp -R "${cef}/${cef.buildType}/Chromium Embedded Framework.framework" "$frameworks/"
+      cp -R "${cef}/${
+        cef.buildType
+      }/Chromium Embedded Framework.framework" "$frameworks/"
 
       while IFS= read -r helper; do
         cp -R "$helper" "$frameworks/"

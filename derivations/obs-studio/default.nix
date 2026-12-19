@@ -35,7 +35,7 @@
 
 let
   pname = "obs-studio";
-  version = "32.1.2";
+  version = "32.2.2";
 
   mkObsCefPackage =
     {
@@ -50,7 +50,9 @@ let
       version = "${version}-${revision}";
 
       src = fetchurl {
-        url = "https://cdn-fastly.obsproject.com/downloads/cef_binary_${version}_${
+        url = "https://cdn-fastly.obsproject.com/downloads/cef_binary_${
+          version
+        }_${
           platformMap.${stdenv.hostPlatform.system}
             or (throw "Unsupported system ${stdenv.hostPlatform.system}")
         }_v${revision}.tar.xz";
@@ -75,7 +77,8 @@ let
     };
 
   meta = {
-    description = "Free and open source software for video recording and live streaming";
+    description =
+      "Free and open source software for video recording and live streaming";
     longDescription = ''
       This project is a rewrite of what was formerly known as "Open Broadcaster
       Software", software originally designed for recording and streaming live
@@ -103,7 +106,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "obsproject";
     repo = "obs-studio";
     rev = finalAttrs.version;
-    hash = "sha256-9i7wLHpKqbcYzPlzSMF4xEpsTINQnVDPtneLJaSM+/I=";
+    hash = "sha256-JAV3UvM89asUj6P5pD9a+6/Qfa2kFIVQqVfMOZn5MJE=";
     fetchSubmodules = true;
   };
 
