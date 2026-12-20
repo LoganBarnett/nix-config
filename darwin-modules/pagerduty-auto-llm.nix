@@ -396,7 +396,14 @@ in
       '';
     }) enabled;
 
-    nixpkgs.overlays = [ flake-inputs.sytter.overlays.default ];
+    # sytter's overlay builds it against this host's nixpkgs.  The flake
+    # package builds against the nixpkgs sytter pins and is tested with.
+    nixpkgs.overlays = [
+      (final: prev: {
+        sytter =
+          flake-inputs.sytter.packages.${final.stdenv.hostPlatform.system}.default;
+      })
+    ];
 
     services.sytter = {
       enable = true;
