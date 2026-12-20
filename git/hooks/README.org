@@ -9,3 +9,6 @@
 This file contains my default git hooks.  Some of them are populated with
 something meaningful (~prepare-commit-msg~ being a notable one).  Every one of
 these will delegate to the git repository's hooks, if they exist.
+
+The repository's hooks are read from the git common directory.  A linked
+worktree therefore runs the same hooks as its clone.

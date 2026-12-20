@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-GIT_DIR="${GIT_DIR:-$(git rev-parse --git-dir)}"
+git_common_dir="$(git rev-parse --git-common-dir)"
 
 # When uppercase branch names were supported, it turned out the branch name also
 # included the ticket number (case match included). This caused the ticket
@@ -21,8 +21,8 @@ commit_msg_file="${1:?}"
 
 script="$(basename -- "${BASH_SOURCE[0]}")"
 # Run any local hook first.
-if [ -x "$GIT_DIR/hooks/$script" ]; then
-    "$GIT_DIR/hooks/$script" "$@"
+if [ -x "$git_common_dir/hooks/$script" ]; then
+    "$git_common_dir/hooks/$script" "$@"
 fi
 
 # Assume "HEAD" if the command fails. This can happen when we are making the
