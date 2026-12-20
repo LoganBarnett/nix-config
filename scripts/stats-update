@@ -20,8 +20,8 @@ echo "Latest version: ${version}"
 
 hash_32="$(nix-prefetch-url \
   --type sha256 \
-  --name 'Stats.dmg' \
-  "https://github.com/exelban/stats/releases/download/v${version}/Stats.dmg"
+  --unpack \
+  "https://github.com/exelban/stats/archive/refs/tags/v${version}.tar.gz"
 )"
 hash_sri="$(nix hash to-sri --type sha256 "${hash_32}")"
 

@@ -73,8 +73,8 @@
   # independently because upstream releases every few weeks and the stable
   # nixpkgs branch never picks those up.  Bump with scripts/stats-update.
   stats = {
-    version = "3.0.15";
-    hash = "sha256-ise8PwJo9iMZuuNSyLwJrY4L+vPHpO3hIXGARpM7xiY=";
+    version = "3.0.21";
+    hash = "sha256-3WG3pJAnipuWA8+hcpBBsBuIXPraODXqe6bwGSX7+Zo=";
   };
 
   bgutil-pot = {
