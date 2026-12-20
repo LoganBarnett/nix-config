@@ -20,7 +20,6 @@ in
   home.enableNixpkgsReleaseCheck = false;
   imports = [
     ./home-configs/bat.nix
-    ./home-configs/btop.nix
     ./home-configs/claude-code.nix
     ./home-configs/claude-code-orchestrator.nix
     ./home-configs/gh-cli.nix

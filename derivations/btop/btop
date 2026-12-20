@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Terminal.app cannot render 24-bit color, so btop gets 256 colors there.
+# TERM_PROGRAM names the terminal.  sudo drops it by default, and an env_check
+# entry in agnostic-configs/btop.nix keeps it so the same check holds for root.
+if [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ]; then
+  set -- --low-color "$@"
+fi
+exec btop "$@"
