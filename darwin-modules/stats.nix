@@ -662,9 +662,11 @@ in
     # Stats only registers for launch at login from its setup wizard or its
     # settings toggle.  setupCompleted suppresses the wizard.  Without this
     # agent nothing starts Stats at login.
-    launchd.user.agents.stats.serviceConfig = {
-      ProgramArguments = openStats;
-      RunAtLoad = true;
+    launchd.user.agents.stats = {
+      # Stats links leveldb from the Nix store.  Login can come before the store
+      # volume mounts.  `command` makes nix-darwin wait for the store.
+      command = escapeShellArgs openStats;
+      serviceConfig.RunAtLoad = true;
     };
 
     system.activationScripts.postActivation.text = ''
