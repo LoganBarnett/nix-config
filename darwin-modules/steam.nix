@@ -102,11 +102,13 @@ in
     # can rewrite the launcher stub.  The installer is idempotent, so
     # RunAtLoad at every login is cheap and self-healing.
     launchd.agents.steam-bootstrap = {
+      # The Nix store volume can mount after this job first spawns.  `command`
+      # makes nix-darwin wait for it.
+      command = "${installer}";
       serviceConfig = {
         RunAtLoad = true;
         # One-shot installer, not a resident service -- do not respawn it.
         KeepAlive = false;
-        ProgramArguments = [ "${installer}" ];
         StandardOutPath = "/tmp/steam-bootstrap.log";
         StandardErrorPath = "/tmp/steam-bootstrap.log";
       };

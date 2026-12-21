@@ -117,6 +117,9 @@ in
     # the .pkg into root-owned /Applications and laying down MAU + the audio
     # driver requires root, which a user agent does not have.
     launchd.daemons.microsoft-teams-bootstrap = {
+      # The Nix store volume can mount after this job first spawns.  `command`
+      # makes nix-darwin wait for it.
+      command = "${installer}";
       serviceConfig = {
         RunAtLoad = true;
         # Retry until the install succeeds (exit 0), then stop: SuccessfulExit
@@ -129,7 +132,6 @@ in
         # Back off between failed retries so a persistently unreachable URL
         # does not hammer the network in a tight loop.
         ThrottleInterval = 60;
-        ProgramArguments = [ "${installer}" ];
         StandardOutPath = "/tmp/microsoft-teams-bootstrap.log";
         StandardErrorPath = "/tmp/microsoft-teams-bootstrap.log";
       };

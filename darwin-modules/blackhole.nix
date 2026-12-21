@@ -118,6 +118,9 @@ in
     # Root LaunchDaemon, not a login LaunchAgent: installing a .pkg into
     # root-owned /Library/Audio/Plug-Ins/HAL requires root.
     launchd.daemons.blackhole-bootstrap = {
+      # The Nix store volume can mount after this job first spawns.  `command`
+      # makes nix-darwin wait for it.
+      command = "${installer}";
       serviceConfig = {
         RunAtLoad = true;
         # Relaunch only while the last run failed (then stop once it exits 0).
@@ -129,7 +132,6 @@ in
         # Back off between failed retries so a persistent install failure does
         # not loop tightly.
         ThrottleInterval = 60;
-        ProgramArguments = [ "${installer}" ];
         StandardOutPath = "/tmp/blackhole-bootstrap.log";
         StandardErrorPath = "/tmp/blackhole-bootstrap.log";
       };
