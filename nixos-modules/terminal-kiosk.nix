@@ -232,6 +232,12 @@ in
         # restartIfChanged = true would emit nothing, so the template's false
         # would still win.
         X-RestartIfChanged = true;
+        # kmscon ships User=root and PAMName=kmscon, which need a kmscon PAM
+        # service that only exists with libseat.  The nixpkgs module blanks
+        # both in the template drop-in.  systemd skips that drop-in for this
+        # VT because this one has the same file name.
+        User = lib.mkIf (!kmsconCfg.config.libseat) "";
+        PAMName = lib.mkIf (!kmsconCfg.config.libseat) "";
         ExecStart = [
           # Clear the inherited ExecStart before setting a new one.
           ""
