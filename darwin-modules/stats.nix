@@ -584,6 +584,16 @@ let
     ''/bin/launchctl asuser "$(${pkgs.coreutils}/bin/id --user -- ${
       escapeShellArg user
     })" /usr/bin/sudo --user=${escapeShellArg user} -- ${cmd}'';
+
+  # Starts Stats without taking focus.  It does nothing when Stats is already
+  # running.  open is a macOS builtin with no Nix counterpart.  That is why its
+  # path is absolute.  -a: launch the named application (no long form exists).
+  openStats = [
+    "/usr/bin/open"
+    "--background"
+    "-a"
+    appPath
+  ];
 in
 {
   options.programs.stats = {
@@ -617,8 +627,7 @@ in
         its setupProcess, runAtLoginInitialized and LaunchAtLoginNext keys as
         "already onboarded", which suppresses the setup wizard, the periodic
         support prompt and the legacy login-item migration.  Launch at login
-        itself is not a preference (Stats registers with SMAppService), so it
-        is not managed here.
+        is not a preference.  This module's launchd agent handles it.
       '';
     };
 
@@ -650,8 +659,21 @@ in
 
     system.defaults.CustomUserPreferences.${domain} = prefs;
 
+    # Stats only registers for launch at login from its setup wizard or its
+    # settings toggle.  setupCompleted suppresses the wizard.  Without this
+    # agent nothing starts Stats at login.
+    launchd.user.agents.stats.serviceConfig = {
+      ProgramArguments = openStats;
+      RunAtLoad = true;
+    };
+
     system.activationScripts.postActivation.text = ''
       echo "Configuring Stats..." >&2
+      # pgrep is a macOS builtin with no Nix counterpart, hence the absolute
+      # path.  -x: match the whole process name (no long form exists).
+      stats_running() {
+        /usr/bin/pgrep -x Stats >/dev/null
+      }
       ${optionalString (cfg.clocks != [ ]) ''
         # The clock list is JSON stored as a Data blob, which `defaults write
         # -data` takes as a hex string.
@@ -674,12 +696,6 @@ in
         if ! ${pkgs.diffutils}/bin/cmp --silent ${prefsFile} ${markerFile}; then
           ${pkgs.coreutils}/bin/mkdir --parents ${dirOf markerFile}
           ${pkgs.coreutils}/bin/cp ${prefsFile} ${markerFile}
-          # pgrep is a macOS builtin with no Nix counterpart, hence the
-          # absolute path.  -x: match the whole process name (no long form
-          # exists).
-          stats_running() {
-            /usr/bin/pgrep -x Stats >/dev/null
-          }
           if stats_running; then
             echo "Relaunching Stats to pick up its new preferences..." >&2
             # osascript -e: run the script text given as the argument (no long
@@ -699,6 +715,11 @@ in
           fi
         fi
       ''}
+      # nix-darwin reloads the launchd agent only when its plist changes.
+      # Without this a switch would leave a stopped Stats stopped.
+      if ! stats_running; then
+        ${asUser (escapeShellArgs openStats)} || true
+      fi
     '';
   };
 }
