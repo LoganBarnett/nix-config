@@ -326,8 +326,9 @@ The single most treacherous area.  In rough order of how much time each cost:
 6. *Authentication (unprivileged) must stay separated from tunnel creation
    (root).*  This is the structural reason the ~--as-gateway~ flow is
    preferred over the dormant ~gpauth~ sudo-wrapper overlay.
-7. Credentials come from ~pass~: ~pass show <entry>~ for the password,
-   ~pass otp <entry>~ for TOTP.
+7. Credentials come from root-only files whose paths are fixed at build time
+   (agenix secrets): the password file's first line, and a base32 TOTP seed
+   turned into a code with ~oathtool --totp --base32 @<file>~.
 
 ** The /var/run state contract
 

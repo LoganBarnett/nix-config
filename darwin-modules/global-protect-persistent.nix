@@ -1,8 +1,6 @@
 ################################################################################
 # GlobalProtect VPN persistent connection service for nix-darwin.
 # Automatically connects and maintains VPN connection using gp-connect-auto.
-# Runs as a system daemon (root) to allow VPN tunnel creation while accessing
-# the primary user's gpg keys and pass password store for authentication.
 #
 # Also provides a local dnsmasq forwarder on 127.0.0.1:53 so that Nix-compiled
 # tools (curl with c-ares, git, dig) can resolve VPN domains through
@@ -31,7 +29,6 @@ let
       ''export GP_GATEWAY="${cfg.gateway}"''
     }
     export GP_USERNAME="${cfg.username}"
-    export ORG_NAME="${cfg.orgName}"
     export GP_CHECK_INTERVAL="${toString cfg.checkInterval}"
     export GP_LOG_DIR="${cfg.logDir}"
     # Use ${"$"}{VAR:=default} so an externally-set GP_AUTO_CONFIG (e.g.
@@ -79,7 +76,9 @@ let
   # sudo side, so this module carries one overridden instance and threads it
   # into every tool that invokes it.  The sudoers rule, the PATH, and those
   # tools' runtimeInputs then all name the same store path.
-  gpConnectAuto = pkgs.gp-connect-auto.override { inherit (cfg) configFile; };
+  gpConnectAuto = pkgs.gp-connect-auto.override {
+    inherit (cfg) configFile passwordFile totpSeedFile;
+  };
   gpMonitor = pkgs.gp-monitor.override { gp-connect-auto = gpConnectAuto; };
   vpnTestHarness = pkgs.vpn-test-harness.override {
     gp-connect-auto = gpConnectAuto;
@@ -118,12 +117,26 @@ in
         description = "The VPN username/email to use for authentication.";
       };
 
-      orgName = mkOption {
+      passwordFile = mkOption {
         type = types.str;
-        example = "company";
+        example = literalExpression "config.age.secrets.vpn-password.path";
         description = ''
-          The organization name used for pass password store entries.
-          This is used to retrieve credentials from pass (e.g., 'pass show <orgName>').
+          File holding the VPN password.  A trailing newline is fine: only the
+          first line is read.  gp-connect-auto reads it as root, so a
+          root-owned 0400 agenix secret works.  Baked into gp-connect-auto at
+          build time; the environment cannot override it.
+        '';
+      };
+
+      totpSeedFile = mkOption {
+        type = types.str;
+        example = literalExpression "config.age.secrets.vpn-totp-seed.path";
+        description = ''
+          File holding the base32 TOTP seed (the `secret=` value of an
+          otpauth:// URI, not the URI itself).  A trailing newline is fine.
+          gp-connect-auto derives the code with oathtool's defaults: SHA1, 6
+          digits, 30 second step.  Read as root and baked in, like
+          passwordFile.
         '';
       };
 
@@ -133,8 +146,8 @@ in
         defaultText = literalExpression "config.system.primaryUser";
         example = "john.doe";
         description = ''
-          The primary user whose gpg keys and pass store will be used.
-          The service runs as root but accesses this user's credentials.
+          The user the monitor daemon runs as.  Its home holds the logs, and
+          sudoers lets it run gp-connect-auto as root to create the tunnel.
         '';
       };
 
@@ -520,7 +533,6 @@ in
         EnvironmentVariables = {
           GP_SERVER = cfg.server;
           GP_USERNAME = cfg.username;
-          ORG_NAME = cfg.orgName;
           GP_CHECK_INTERVAL = toString cfg.checkInterval;
           GP_LOG_DIR = cfg.logDir;
           GP_BROWSER_HEADLESS = if cfg.headlessBrowser then "true" else "false";

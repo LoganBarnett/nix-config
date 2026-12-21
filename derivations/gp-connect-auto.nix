@@ -6,13 +6,19 @@
   gnugrep,
   gnused,
   gpclient,
+  lib,
   nettools,
+  oath-toolkit,
   openconnect,
-  pass,
   python3,
   vpnc-script-macos,
   writeShellApplication,
   configFile ? "/etc/globalprotect-auto/config.json",
+  # Files holding the VPN password and the base32 TOTP seed, e.g. agenix
+  # secret paths.  Required; the throw defaults keep callPackage working and
+  # only fire if the package is built without an override.
+  passwordFile ? throw "gp-connect-auto: passwordFile must be set via override",
+  totpSeedFile ? throw "gp-connect-auto: totpSeedFile must be set via override",
   ...
 }:
 
@@ -23,9 +29,6 @@ let
       playwright
     ]
   );
-
-  # Pass with OTP extension
-  passWithOtp = pass.withExtensions (exts: [ exts.pass-otp ]);
 
   # Python scripts as separate files in the package.
   authScript = builtins.readFile ../scripts/gp-auth-headless;
@@ -49,7 +52,7 @@ writeShellApplication {
     gnused
     gpclient
     nettools
-    passWithOtp
+    oath-toolkit
     pythonWithPlaywright
   ];
 
@@ -63,6 +66,12 @@ writeShellApplication {
     # spawns inherit the resulting value.
     : "''${GP_AUTO_CONFIG:=${configFile}}"
     export GP_AUTO_CONFIG
+
+    # Credential file paths are assigned outright, never defaulted from the
+    # environment.  The sudoers rule grants SETENV, so honoring a
+    # caller-supplied path would let the caller have root read any file.
+    GP_PASSWORD_FILE=${lib.escapeShellArg (toString passwordFile)}
+    GP_TOTP_SEED_FILE=${lib.escapeShellArg (toString totpSeedFile)}
 
     # Install Playwright browsers on first run (in user's home directory)
     if [ ! -d "$HOME/.cache/ms-playwright" ]; then

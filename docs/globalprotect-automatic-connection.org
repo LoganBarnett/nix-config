@@ -9,8 +9,8 @@ after initial setup.
 
 ** What It Does
 
-1. Retrieves credentials from ~pass~
-2. Generates current TOTP code
+1. Reads the password and TOTP seed from root-only credential files
+2. Generates the current TOTP code with ~oathtool~
 3. Starts gpclient in remote browser mode
 4. Extracts the authentication URL
 5. Uses headless Chromium to complete SSO authentication
@@ -19,20 +19,20 @@ after initial setup.
 
 * Prerequisites
 
-** pass Setup
+** Credential Files
 
-You need two entries in ~pass~:
+Set ~services.globalprotect-monitor.passwordFile~ and ~totpSeedFile~, normally
+to agenix secret paths.  Both are required.
 
-#+begin_src bash :exports code
-# Password entry (the literal string will be constructed from ORG_NAME)
-pass insert <org-name>
+- The password file holds the password.  Only its first line is read, so a
+  trailing newline is fine.
+- The seed file holds only the base32 ~secret=~ value from the ~otpauth://~
+  URI, not the URI itself.  ~oathtool~ derives the code with its defaults
+  (SHA1, 6 digits, 30 second step).
 
-# TOTP entry (with OTP secret)
-pass otp insert <org-name>-totp
-#+end_src
-
-The defaults use ~$ORG_NAME~ and ~$ORG_NAME-totp~, which are set by your
-system configuration.
+Both are read as root.  The paths are baked into ~gp-connect-auto~ at build
+time and cannot be overridden from the environment, since sudoers lets the
+caller set environment variables.
 
 ** First Run
 
@@ -47,11 +47,12 @@ The first time you run ~gp-connect-auto~, it will download Playwright browsers
 In a new terminal (with environment variables loaded):
 
 #+begin_src bash :exports code
-gp-connect-auto
+sudo -E gp-connect-auto
 #+end_src
 
-That's it! The command will:
-- Retrieve credentials from pass
+Root is needed both to create the tunnel and to read the credential files.
+The command will:
+- Read credentials from the credential files
 - Complete authentication automatically
 - Establish VPN connection
 
@@ -59,10 +60,10 @@ That's it! The command will:
 
 #+begin_src bash :exports code
 # Clear cached cookies and re-authenticate
-gp-connect-auto --clean
+sudo -E gp-connect-auto --clean
 
 # Verbose output to see what's happening
-gp-connect-auto -vv
+sudo -E gp-connect-auto -vv
 #+end_src
 
 ** Check Connection
@@ -94,7 +95,7 @@ These show exactly what the headless browser saw at each step.
 ** Verbose Output
 
 #+begin_src bash :exports code
-gp-connect-auto -vv
+sudo -E gp-connect-auto -vv
 #+end_src
 
 This shows:
@@ -106,27 +107,16 @@ This shows:
 
 ** Common Issues
 
-*** "ORG_NAME: unbound variable"
+*** "Permission denied" reading a credential file
 
-Run in a proper shell with environment variables:
+The files are root-only.  Run ~gp-connect-auto~ through ~sudo~.
+
+*** "Failed to generate TOTP code"
+
+Check that the seed file holds only the base32 seed, and that its codes match
+your authenticator app:
 #+begin_src bash :exports code
-# Open a new terminal window, or:
-zsh -l
-gp-connect-auto
-#+end_src
-
-*** "Failed to retrieve password from pass"
-
-Check your pass entry:
-#+begin_src bash :exports code
-pass show $ORG_NAME
-#+end_src
-
-*** "Failed to retrieve TOTP code from pass"
-
-Check your TOTP entry:
-#+begin_src bash :exports code
-pass otp $ORG_NAME-totp
+sudo oathtool --totp --base32 @/run/agenix/<seed-secret-name>
 #+end_src
 
 *** Authentication selectors not found
@@ -137,24 +127,16 @@ update the selectors in ~scripts/gp-auth-headless.py~.
 
 * Integration with Monitor Service
 
-To use automatic authentication with the monitor service, you'll need to ensure
-the service can access:
-
-1. Your ~pass~ store (GPG key must be unlocked)
-2. Browser automation (runs in user context)
-
-For now, the monitor service with ~--browser remote~ will still require manual
-authentication.  Full automation via the service requires additional setup to
-handle credentials securely in a background daemon context.
+The ~globalprotect-monitor~ daemon runs as the primary user and invokes
+~sudo -E gp-connect-auto~ whenever the VPN is down.  Because credentials come
+from files rather than an unlocked GPG key, reconnects need no human present.
 
 * Environment Variables
 
 | Variable        | Default           | Description                    |
 |-----------------+-------------------+--------------------------------|
 | GP_SERVER       | Set by system     | VPN portal server              |
-| ORG_NAME        | Set by system     | Organization name              |
-| GP_PASS_ENTRY   | $ORG_NAME         | Pass entry for password        |
-| GP_TOTP_ENTRY   | $ORG_NAME-totp    | Pass entry for TOTP            |
+| GP_USERNAME     | Set by system     | VPN username (email)           |
 | GP_GATEWAY      | (none)            | Specific gateway to use        |
 | GP_LOG_DIR      | ~/.local/share... | Log directory                  |
 
@@ -162,8 +144,8 @@ handle credentials securely in a background daemon context.
 
 ** Credential Storage
 
-- Credentials are stored in ~pass~ (encrypted with GPG)
-- TOTP secrets are stored in ~pass otp~ entries
+- The password and TOTP seed are agenix secrets, decrypted to root-only files
+- The credential file paths are fixed at build time
 - Never hardcoded in scripts or configuration
 
 ** Headless Browser
@@ -181,18 +163,11 @@ rm /tmp/gp-auth-*.png
 
 * Advanced Usage
 
-** Custom Pass Entries
-
-#+begin_src bash :exports code
-# Use different pass entries
-GP_PASS_ENTRY=work-vpn GP_TOTP_ENTRY=work-vpn-totp gp-connect-auto
-#+end_src
-
 ** One-Time Connection
 
 For one-time use without saving cookies:
 #+begin_src bash :exports code
-gp-connect-auto --clean
+sudo -E gp-connect-auto --clean
 #+end_src
 
 ** Scripted Usage
@@ -203,7 +178,7 @@ gp-connect-auto --clean
 # Ensure VPN is connected before running work commands
 if ! ifconfig gpd0 &>/dev/null; then
   echo "VPN not connected, connecting..."
-  gp-connect-auto
+  sudo -E gp-connect-auto
 fi
 
 # Now run your work commands
@@ -212,8 +187,9 @@ ssh internal-server.company.pvt
 
 * Next Steps
 
-1. Set up your pass entries with credentials
-2. Run ~gp-connect-auto~ once to download browsers
+1. Create the password and TOTP seed secrets and set ~passwordFile~ and
+   ~totpSeedFile~
+2. Run ~sudo -E gp-connect-auto~ once to download browsers
 3. Test the automatic connection
 4. Integrate into your workflow
 5. Consider scripting or aliasing for daily use

@@ -15,8 +15,10 @@ IFCONFIG=/sbin/ifconfig
 GP_SERVER="${GP_SERVER:-}"
 GP_GATEWAY="${GP_GATEWAY:-}"
 GP_USERNAME="${GP_USERNAME:-}"
-GP_PASS_ENTRY="${GP_PASS_ENTRY:-${ORG_NAME}}"
-GP_TOTP_ENTRY="${GP_TOTP_ENTRY:-${ORG_NAME}-totp}"
+# The Nix wrapper assigns these from build-time values before this script
+# runs; the environment only applies when the script runs on its own.
+GP_PASSWORD_FILE="${GP_PASSWORD_FILE:-}"
+GP_TOTP_SEED_FILE="${GP_TOTP_SEED_FILE:-}"
 GP_LOG_DIR="${GP_LOG_DIR:-$HOME/.local/share/gpclient/logs}"
 
 # Parse arguments
@@ -51,13 +53,11 @@ while [[ $# -gt 0 ]]; do
       echo "Environment Variables:"
       echo "  GP_SERVER             Portal server URL (required)"
       echo "  GP_USERNAME           VPN username (email address) (required)"
-      echo "  ORG_NAME              Organization name (required for default pass entries)"
-      echo "  GP_PASS_ENTRY         Pass entry for password (default: \$ORG_NAME)"
-      echo "  GP_TOTP_ENTRY         Pass entry for TOTP (default: \$ORG_NAME-totp)"
       echo ""
-      echo "Credentials are retrieved from 'pass':"
-      echo "  Password: pass show \$GP_PASS_ENTRY"
-      echo "  TOTP:     pass otp \$GP_TOTP_ENTRY"
+      echo "Credentials come from files whose paths the Nix build bakes in"
+      echo "(passwordFile, totpSeedFile); the environment cannot override them:"
+      echo "  Password: first line of the password file"
+      echo "  TOTP:     oathtool on the base32 seed file"
       exit 0
       ;;
     *)
@@ -79,14 +79,8 @@ if [ -z "$GP_USERNAME" ]; then
   exit 1
 fi
 
-if [ -z "$ORG_NAME" ]; then
-  echo "Error: ORG_NAME environment variable is not set"
-  exit 1
-fi
-
-# Check if pass is available
-if ! command -v pass &> /dev/null; then
-  echo "Error: 'pass' command not found"
+if [ -z "$GP_PASSWORD_FILE" ] || [ -z "$GP_TOTP_SEED_FILE" ]; then
+  echo "Error: GP_PASSWORD_FILE and GP_TOTP_SEED_FILE must both be set"
   exit 1
 fi
 
@@ -98,25 +92,29 @@ echo "GlobalProtect Automatic Connection"
 echo "============================================================"
 echo "Server:   $GP_SERVER"
 echo "User:     $GP_USERNAME"
-echo "Password: Retrieved from pass ($GP_PASS_ENTRY)"
-echo "TOTP:     Generated from pass otp ($GP_TOTP_ENTRY)"
+echo "Password: file $GP_PASSWORD_FILE"
+echo "TOTP:     oathtool on file $GP_TOTP_SEED_FILE"
 echo ""
 
-# Retrieve credentials
-echo "Retrieving credentials from pass..."
-PASSWORD=$(pass show "$GP_PASS_ENTRY" | head -1)
+# Retrieve credentials.  Plain files (agenix secrets) need no gpg-agent, so
+# an unattended reconnect cannot hang on a pinentry dialog nobody is there to
+# answer.
+echo "Retrieving credentials..."
+PASSWORD=$(head --lines=1 "$GP_PASSWORD_FILE")
 if [ -z "$PASSWORD" ]; then
-  echo "Error: Failed to retrieve password from pass"
+  echo "Error: Password file $GP_PASSWORD_FILE is empty"
   exit 1
 fi
 echo "✓ Password retrieved"
 
-TOTP_CODE=$(pass otp "$GP_TOTP_ENTRY")
+# @FILE has oathtool read the seed itself, keeping it out of argv where ps
+# would show it.  Its defaults (SHA1, 6 digits, 30s) match Okta's.
+TOTP_CODE=$(oathtool --totp --base32 "@$GP_TOTP_SEED_FILE")
 if [ -z "$TOTP_CODE" ]; then
-  echo "Error: Failed to retrieve TOTP code from pass"
+  echo "Error: Failed to generate TOTP code from $GP_TOTP_SEED_FILE"
   exit 1
 fi
-echo "✓ TOTP code generated: $TOTP_CODE"
+echo "✓ TOTP code generated"
 echo ""
 
 # Choose the connection flow.  When GP_GATEWAY is set we bypass the portal

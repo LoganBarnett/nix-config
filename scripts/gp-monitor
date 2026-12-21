@@ -11,7 +11,6 @@ set -e
 GP_SERVER="${GP_SERVER:-}"
 GP_GATEWAY="${GP_GATEWAY:-}"
 GP_USERNAME="${GP_USERNAME:-}"
-ORG_NAME="${ORG_NAME:-}"
 GP_CHECK_INTERVAL="${GP_CHECK_INTERVAL:-60}"
 GP_LOG_DIR="${GP_LOG_DIR:-$HOME/.local/share/gpclient/logs}"
 GP_MONITOR_LOG="${GP_MONITOR_LOG:-$GP_LOG_DIR/monitor.log}"
@@ -31,10 +30,6 @@ while [[ $# -gt 0 ]]; do
       GP_USERNAME="$2"
       shift 2
       ;;
-    --org-name)
-      ORG_NAME="$2"
-      shift 2
-      ;;
     --check-interval)
       GP_CHECK_INTERVAL="$2"
       shift 2
@@ -49,7 +44,6 @@ while [[ $# -gt 0 ]]; do
       echo "  --server TEXT           Portal server URL (required)"
       echo "  --gateway TEXT          Gateway to connect to (optional)"
       echo "  --username TEXT         VPN username/email (required)"
-      echo "  --org-name TEXT         Organization name for pass entries (required)"
       echo "  --check-interval N      Seconds between connection checks (default: 60)"
       echo "  -h, --help              Show this help message"
       echo ""
@@ -57,7 +51,6 @@ while [[ $# -gt 0 ]]; do
       echo "  GP_SERVER               Portal server URL"
       echo "  GP_GATEWAY              Gateway to connect to"
       echo "  GP_USERNAME             VPN username/email"
-      echo "  ORG_NAME                Organization name for pass entries"
       echo "  GP_CHECK_INTERVAL       Seconds between checks (default: 60)"
       echo "  GP_LOG_DIR              Log directory (default: ~/.local/share/gpclient/logs)"
       echo "  GP_MONITOR_LOG          Monitor log file (default: \$GP_LOG_DIR/monitor.log)"
@@ -79,12 +72,6 @@ fi
 
 if [ -z "$GP_USERNAME" ]; then
   echo "Error: Username is required (GP_USERNAME)"
-  echo "Use -h or --help for usage information"
-  exit 1
-fi
-
-if [ -z "$ORG_NAME" ]; then
-  echo "Error: Organization name is required (ORG_NAME)"
   echo "Use -h or --help for usage information"
   exit 1
 fi
