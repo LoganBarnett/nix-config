@@ -18,8 +18,9 @@ let
   isCurrentHost =
     builderHostName:
     let
-      # Get all names this host is known by (hostname + aliases).
-      hostAliases = [ host-id ] ++ (facts.network.hosts.${host-id}.aliases or [ ]);
+      # Get all names this host is known by (hostname + aliases).  The installer
+      # host imports this file without the dnsAliases option.
+      hostAliases = [ host-id ] ++ (config.networking.dnsAliases or [ ]);
       # Build FQDNs for all aliases.
       hostFqdns = map (alias: "${alias}.${facts.network.domain}") hostAliases;
     in
@@ -88,7 +89,7 @@ in
   # Exclude builders from the list if they refer to the current host.  This
   # prevents self-loop deadlocks where a host tries to build on itself via SSH,
   # creating circular dependencies that hang builds indefinitely.
-  # Check both the hostname and any aliases defined in facts.nix.
+  # Check both the hostname and any aliases in networking.dnsAliases.
   nix.buildMachines = lib.filter (
     builder: !(isCurrentHost builder.hostName)
   ) allBuilders;
@@ -116,7 +117,8 @@ in
   };
 
   environment.etc."nix/builder_ed25519.pub".text =
-    builtins.readFile ../secrets/builder-key-blue.pub;
+    builtins.readFile
+      ../secrets/builder-key-blue.pub;
 
   # Allow wheel users to run nix-remote-builder-doctor without a password.
   # The tool reads the builder SSH private key at
@@ -125,6 +127,8 @@ in
   # security.sudo.extraConfig (raw sudoers) is available on both NixOS and
   # nix-darwin, unlike security.sudo.extraRules which is NixOS-only.
   security.sudo.extraConfig = ''
-    %wheel ALL=(root) NOPASSWD: ${pkgs.nix-remote-builder-doctor}/bin/nix-remote-builder-doctor
+    %wheel ALL=(root) NOPASSWD: ${
+      pkgs.nix-remote-builder-doctor
+    }/bin/nix-remote-builder-doctor
   '';
 }
