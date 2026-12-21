@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 {
   # pinentry-curses needs GPG_TTY to know which terminal to use.  pinentry_mac
   # doesn't need this (it uses a GUI dialog), but setting it is harmless there.
@@ -26,4 +26,13 @@
       allow-loopback-pinentry
     '';
   };
+  # home-manager's launchd job for gpg-agent cannot start on macOS.  It runs
+  # `gpg-agent --supervised`.  That mode needs its sockets passed the systemd
+  # way and launchd does not pass them so.  gpg starts its own agent on first
+  # use.  These open pull requests track the fix:
+  # 1. https://github.com/nix-community/home-manager/pull/5901
+  # 2. https://github.com/nix-community/home-manager/pull/8545
+  launchd.agents.gpg-agent.enable = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
+    lib.mkForce false
+  );
 }
