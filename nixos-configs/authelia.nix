@@ -200,12 +200,14 @@ in
 
   services.authelia.instances.authelia = {
     enable = true;
+    # These take the raw agenix paths.  The module wraps each one in its own
+    # LoadCredential.
     secrets = {
       storageEncryptionKeyFile =
-        "/run/credentials/${service-name}.service/storage-encryption-key";
-      jwtSecretFile = "/run/credentials/${service-name}.service/jwt-secret";
+        config.age.secrets."${host-id}-authelia-storage-key".path;
+      jwtSecretFile = config.age.secrets."${host-id}-authelia-jwt-secret".path;
       sessionSecretFile =
-        "/run/credentials/${service-name}.service/session-secret";
+        config.age.secrets."${host-id}-authelia-session-secret".path;
     };
     settingsFiles = [
       "/run/credentials/${service-name}.service/authelia-oidc-secrets-config"
@@ -463,15 +465,6 @@ in
             "(${credName name}):${config.age.secrets."${credName name}".path}"
           ) (attrNames oidcServices))
           ++ [
-            "storage-encryption-key:${
-              config.age.secrets."${host-id}-authelia-storage-key".path
-            }"
-            "jwt-secret:${
-              config.age.secrets."${host-id}-authelia-jwt-secret".path
-            }"
-            "session-secret:${
-              config.age.secrets."${host-id}-authelia-session-secret".path
-            }"
             "authelia-oidc-secrets-config:${
               config.age.secrets."${
                 host-id
