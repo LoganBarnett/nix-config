@@ -223,6 +223,13 @@ in
       };
     };
 
+    # dnsmasq answers this name from /etc/hosts.  The check passes with no
+    # upstream.
+    services.goss.checks.dns.localhost = {
+      resolvable = true;
+      server = "127.0.0.1";
+    };
+
     services.log-rotation.files = {
       dnsmasq.path = "/var/log/dnsmasq.log";
       dnsmasq-upstream-sync.path = "/var/log/dnsmasq-upstream-sync.log";
