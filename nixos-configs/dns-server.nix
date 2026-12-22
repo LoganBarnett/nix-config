@@ -19,7 +19,6 @@
   config,
   host-id,
   facts,
-  pkgs,
   ...
 }:
 {
@@ -74,9 +73,13 @@
     in
     {
       "${host-id}.${facts.network.domain}" = via-blocky;
-      # The reverse zone needs its own conditional mapping in blocky.  Without
-      # it blocky answers NXDOMAIN before dnsmasq is ever asked.  goss reads the
-      # record type from the prefix.
-      "PTR:${pkgs.lib.custom.inAddrArpa my-ip}" = via-blocky;
+      # This catches a missing reverse zone in blocky's conditional mapping.
+      # Without that entry blocky answers NXDOMAIN itself.  dnsmasq is never
+      # asked.
+      #
+      # The PTR prefix makes goss query a PTR record instead of an A record.
+      # The key must be the bare IP address.  goss derives the in-addr.arpa
+      # name from it and errors if handed that name directly.
+      "PTR:${my-ip}" = via-blocky;
     };
 }
