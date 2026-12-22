@@ -49,14 +49,16 @@ in
   ];
   networking.dnsAliases = [ "ntfy" ];
   services.https.fqdns."ntfy.${facts.network.domain}" = {
-    # The module defaults listen-http to 127.0.0.1:2586; the reverse
-    # proxy is the only external entry point.
     internalPort = 2586;
   };
   services.ntfy-sh = {
     enable = true;
     settings = {
       base-url = "https://ntfy.${facts.network.domain}";
+      # The reverse proxy connects to 127.0.0.1 and is the only external entry
+      # point.  The nixpkgs default binds [::1] alone, which the proxy never
+      # tries.
+      listen-http = "127.0.0.1:2586";
       # Anonymous read/write is off; every publisher and subscriber must
       # authenticate.  The reconciler owns the user/ACL set.
       auth-default-access = "deny-all";
