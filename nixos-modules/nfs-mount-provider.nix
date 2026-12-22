@@ -60,8 +60,8 @@ in
       Enable the NFS provider: ensures a group exists, enforces directory
       ownership and permissions, configures a WireGuard interface (name is
       fixed to wgnfs0), opens the firewall, enables NFSv4, and exports each
-      volume to its mapped peer IP 10.100.0.<peerNumber>/32. A Borg backup
-      of all volumes runs nightly at 03:00 (10:00 UTC).
+      volume to its mapped peer IP 10.100.0.<peerNumber>/32.  A Restic backup
+      of the volumes runs nightly at 11:00 UTC.
     '';
 
     volumes = mkOption {
@@ -152,11 +152,6 @@ in
   };
 
   config = mkIf cfg.enable {
-    age.secrets."${host-id}-borg-encryption-passphrase" = {
-      generator.script = "long-passphrase";
-      mode = "0440";
-    };
-
     environment.systemPackages = [
       (pkgs.writeShellApplication {
         name = "snapshots-purge-all";
@@ -215,7 +210,9 @@ in
               v0 = builtins.head vs;
             in
             {
-              publicKey = builtins.readFile ../secrets/generated/${v0.hostId}-nfs-wireguard-key.pub;
+              publicKey =
+                builtins.readFile
+                  ../secrets/generated/${v0.hostId}-nfs-wireguard-key.pub;
               allowedIPs = [ "10.100.0.${toString v0.peerNumber}/32" ];
             };
         in
@@ -281,7 +278,9 @@ in
           whoami
           SNAP_NAME="data-$(date +%Y%m%d-%H%M%S)"
           SNAP_PATH="${snapshotDir}/$SNAP_NAME"
-          echo "$SNAP_PATH" > ${config.services.restic.backups.nfsProvider.repository}/last-snapshot
+          echo "$SNAP_PATH" > ${
+            config.services.restic.backups.nfsProvider.repository
+          }/last-snapshot
           mkdir --parents "$SNAP_PATH"
           # -r is for read-only, but there is no long argument form.
           # Supposedly upstream has a fix!  But not as of 6.14.
@@ -290,7 +289,9 @@ in
         '';
         backupCleanupCommand = ''
           set -euo pipefail
-          SNAP_PATH="$(cat ${config.services.restic.backups.nfsProvider.repository}/last-snapshot)"
+          SNAP_PATH="$(cat ${
+            config.services.restic.backups.nfsProvider.repository
+          }/last-snapshot)"
           # I'm not sure why this needs to be include /data as a subdirectory
           # but it's what btrfs sees for its snapshots.
           ${btrfsBin} subvolume delete "$SNAP_PATH"/data
@@ -306,61 +307,8 @@ in
       wants = config.tankVolumes.exportServiceNames;
     };
 
-    #### Borg backup covering all volumes (nightly at 03:00 / 10:00 UTC)
-    # Borg runs as root by default, so we don't need to mess with permissions
-    # until we wish to secure this further.
-    # services.borgbackup.jobs.nfsProvider = let
-    #   borgPatterns =
-    #     (map (v: "+ ${v.volumeRelativeDir}/**") cfg.volumes)
-    #     ++ [ "- *" ]
-    #   ;
-    # in {
-    #   # We know we'll always be backing up from the same relative place, so we
-    #   # don't need to use the "/" path for absolutes.
-    #   paths = [ "${snapshotDir}/data" ];
-    #   patterns = borgPatterns;
-    #   # The jobs are disabled from writing anywhere but a select few
-    #   # directories.  Since we need to create a snapshot, let's bless the
-    #   # snapshot directory.
-    #   readWritePaths = [ snapshotDir ];
-    #   repo = "/tank/backup/backup-repo";
-    #   encryption.mode = "repokey-blake2";
-    #   # We have to ensure that there's no line break.  Somehow one snuck in.
-    #   encryption.passCommand = ''
-    #     ${pkgs.gnused}/bin/sed --null-data 's/\n$//' ${
-    #       config.age.secrets."${host-id}-borg-encryption-passphrase".path
-    #     }'';
-    #   compression = "zstd";
-    #   prune.keep = { daily = 7; weekly = 4; monthly = 6; };
-    #   # Daily by default.
-    #   # 10:00 UTC is 03:00 PT.
-    #   startAt = "10:00";
-
-    #   preHook = ''
-    #     set -euo pipefail
-    #     set -x
-    #     whoami
-    #     SNAP_NAME="data-$(date +%Y%m%d-%H%M%S)"
-    #     SNAP_PATH="${snapshotDir}/$SNAP_NAME"
-    #     mkdir --parents "$SNAP_PATH"
-    #     # -r is for read-only, but there is no long argument form.
-    #     # Supposedly upstream has a fix!  But not as of 6.14.
-    #     ${btrfsBin} subvolume snapshot -r ${realPath} "$SNAP_PATH"
-    #     ln -sfn "$SNAP_PATH" ${snapshotDir}/data
-    #   '';
-    #   postHook = ''
-    #     set -euo pipefail
-    #     rm -f ${snapshotDir}/data
-    #     # I'm not sure why this needs to be include /data as a subdirectory
-    #     # but it's what btrfs sees for its snapshots.
-    #     ${btrfsBin} subvolume delete "$SNAP_PATH"/data
-    #   '';
-    # };
-
     system.activationScripts.snapshotsOwnership.text = ''
       mkdir --parents ${snapshotDir}
-      # chown borg:borg ${snapshotDir}
-      # chmod 750 ${snapshotDir}
     '';
 
     #### Guardrails
@@ -370,7 +318,9 @@ in
         message = "nfsProvider.volumes must not be empty.";
       }
       {
-        assertion = all (n: n > 0 && n < 255) (map (v: v.peerNumber) cfg.volumes);
+        assertion = all (n: n > 0 && n < 255) (
+          map (v: v.peerNumber) cfg.volumes
+        );
         message = "Each peerNumber must be between 1 and 254.";
       }
       # Removed volumeRelativeDir uniqueness check to allow multiple hosts
