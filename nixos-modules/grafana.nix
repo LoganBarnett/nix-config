@@ -22,7 +22,9 @@ let
   service-user-prefix = host-id;
   # Dashboard definitions live in facts so both this host and the kiosk host
   # can hash them independently for restart triggers.
-  dashboards = facts.network.monitoring.grafanaDashboards { inherit lib facts; };
+  dashboards = facts.network.monitoring.grafanaDashboards {
+    inherit lib facts;
+  };
 in
 {
   imports = [
@@ -62,7 +64,7 @@ in
   };
   services.grafana = {
     enable = true;
-    declarativePlugins = with pkgs.grafanaPlugins; [ ];
+    declarativePlugins = [ pkgs.grafanaPlugins.prometheus ];
     provision = {
       enable = true;
       # A provider in this context is a dashboard provider.  It's not quite a
@@ -97,7 +99,8 @@ in
     settings = {
       # Avoid port conflict with dns-smart-block on hosts that run both.
       server.http_port = 3002;
-      security.secret_key = "$__file{/run/credentials/grafana.service/secret-key}";
+      security.secret_key =
+        "$__file{/run/credentials/grafana.service/secret-key}";
       # Enable anonymous access to the dashboards.  Everything is exposed
       # publicly via Prometheus exporters anyways.
       "auth.anonymous" = {
@@ -124,8 +127,11 @@ in
                   # This might not be needed, since it should probably use the
                   # system trust.
                   root_ca_cert = ../secrets/proton-ca.crt;
-                  bind_dn = "uid=${service-user-prefix}-grafana-service,ou=users,dc=proton,dc=org";
-                  bind_password = "$__file{/run/credentials/grafana.service/ldap-password}";
+                  bind_dn = "uid=${
+                    service-user-prefix
+                  }-grafana-service,ou=users,dc=proton,dc=org";
+                  bind_password =
+                    "$__file{/run/credentials/grafana.service/ldap-password}";
                   timeout = 10;
                   search_filter = "(uid=%s)";
                   search_base_dns = [ "dc=proton,dc=org" ];
@@ -148,7 +154,8 @@ in
                       grafana_admin = true;
                     }
                     {
-                      group_dn = "cn=grafana-viewers,ou=groups,dc=proton,dc=org";
+                      group_dn =
+                        "cn=grafana-viewers,ou=groups,dc=proton,dc=org";
                       org_role = "Viewer";
                     }
                   ];
@@ -194,7 +201,9 @@ in
     serviceConfig.StateDirectory = "grafana";
     serviceConfig.LoadCredential = [
       "ldap-password:${
-        config.age.secrets."${service-user-prefix}-grafana-service-ldap-password".path
+        config.age.secrets."${
+          service-user-prefix
+        }-grafana-service-ldap-password".path
       }"
       "secret-key:${
         config.age.secrets."${service-user-prefix}-grafana-secret-key".path
@@ -236,7 +245,9 @@ in
           # "__nix-provisioned-${name}".  Then we can find `__nix-provisioned-*`
           # and only delete those, and leave dynamically created ones intact.
           # This might be a worthy submission to add.
-          "/run/current-system/sw/bin/find ${dashboardsDir} -type f -name '*.json' -delete"
+          "/run/current-system/sw/bin/find ${
+            dashboardsDir
+          } -type f -name '*.json' -delete"
         ];
       User = "grafana";
       Group = "grafana";
