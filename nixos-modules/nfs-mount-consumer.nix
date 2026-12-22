@@ -57,6 +57,8 @@ let
   cfg = config.services.nfs-mount;
   mountsEnabled = lib.filterAttrs (_: m: m.enable or false) cfg.mounts;
   peerIPv4Of = m: builtins.elemAt (builtins.match "([^/]*)/.*" m.wgPeerIP) 0;
+  peerNameOf = m: "nfs-${m.wgInterfaceName}";
+  peerServiceOf = m: "wireguard-${m.wgInterfaceName}-peer-${peerNameOf m}";
   nfsMountModule =
     { name, config, ... }:
     let
@@ -232,7 +234,7 @@ let
         privateKeyFile = m.wgPrivateKeyFile; # secret path, not read
         peers = [
           {
-            name = "nfs-${m.wgInterfaceName}";
+            name = peerNameOf m;
             publicKey = builtins.readFile m.wgPeerPublicKeyFile; # public only
             endpoint = "${m.remoteHost}:${toString m.wgPort}";
             allowedIPs = [ m.wgPeerIP ];
@@ -372,13 +374,9 @@ let
   # this, boot-time startup fails when DNS isn't available yet.
   wireguardPeerServices = foldlAttrs (
     acc: name: m:
-    let
-      peerName = "nfs-${m.wgInterfaceName}";
-      serviceName = "wireguard-${m.wgInterfaceName}-peer-${peerName}";
-    in
     acc
     // {
-      ${serviceName} = {
+      ${peerServiceOf m} = {
         after = [
           "network-online.target"
           "nss-lookup.target"
@@ -392,6 +390,27 @@ let
           Restart = "on-failure";
           RestartSec = "5";
         };
+      };
+    }
+  ) { } mountsEnabled;
+
+  # ----- mount unit drop-ins, keyed by mount unit name
+  # Each mount stops before its WireGuard peer.  An unmount hangs for its full
+  # timeout once the peer is gone.  PartOf carries a stop of the peer to the
+  # mount, and After runs the unmount first.  Requires would also fail the
+  # mount whenever the peer's first start fails at boot.  The mount units come
+  # from fstab, which has no PartOf option.
+  mountUnitDropins = foldlAttrs (
+    acc: _: m:
+    acc
+    // {
+      "${toMountUnit (toString m.mountPoint)}.mount" = {
+        overrideStrategy = "asDropin";
+        text = ''
+          [Unit]
+          After=${peerServiceOf m}.service
+          PartOf=${peerServiceOf m}.service
+        '';
       };
     }
   ) { } mountsEnabled;
@@ -431,6 +450,7 @@ let
           mountUnit
           wgService
         ];
+        path = [ pkgs.util-linux ];
         serviceConfig = {
           Type = "oneshot";
           TimeoutStartSec = "90s";
@@ -510,6 +530,7 @@ in
       // wireguardPeerServices
       // servicesHealthCheck;
     systemd.timers = timersHealthCheck;
+    systemd.units = mountUnitDropins;
     users.groups = mapAttrs' (name: value: {
       name = value.bindToService;
       value = {
