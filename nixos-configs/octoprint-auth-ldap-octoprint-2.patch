@@ -1,0 +1,39 @@
+Support OctoPrint 2.0, which removed user roles.
+
+OctoPrint 2.0 deleted User._roles and
+FilebasedUserManager._migrate_roles_to_groups.  This plugin called both.
+Every save raised AttributeError, so each LDAP login returned a 500.
+
+--- a/octoprint_auth_ldap/user_manager.py
++++ b/octoprint_auth_ldap/user_manager.py
+@@ -175,7 +175,9 @@
+                     # migrate from roles to permissions
+                     if "roles" in attributes and "permissions" not in attributes:
+                         self.logger.info("Migrating user %s to new granular permission system" % name)
+-                        groups |= set(self._migrate_roles_to_groups(attributes["roles"]))
++                        groups = set(groups) | {self._group_manager.user_group}
++                        if "admin" in attributes["roles"]:
++                            groups.add(self._group_manager.admin_group)
+                         self._dirty = True
+ 
+                     # because this plugin used to use the groups field, need to wait to make sure it's safe to do this
+@@ -243,9 +245,6 @@
+                     "permissions": self._from_permissions(*user._permissions),
+                     "apikey": user._apikey,
+                     "settings": user._settings,
+-
+-                    # TODO: deprecated, remove in 1.5.0
+-                    "roles": user._roles
+                 }
+             else:
+                 self.logger.debug('Saving %s as %s...' % (name, User.__name__))
+@@ -256,9 +255,6 @@
+                     "permissions": self._from_permissions(*user._permissions),
+                     "apikey": user._apikey,
+                     "settings": user._settings,
+-
+-                    # TODO: deprecated, remove in 1.5.0
+-                    "roles": user._roles
+                 }
+ 
+         with atomic_write(self._userfile, mode='wt', permissions=0o600, max_permissions=0o666) as f:

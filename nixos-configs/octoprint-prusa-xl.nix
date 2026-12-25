@@ -197,11 +197,13 @@
         # Right now I see nothing.
         auth_ldap = {
           uri = "ldaps://ldap.${facts.network.domain}";
-          auth_user = "uid=${host-id}-octoprint-service,ou=users,dc=proton,dc=org";
+          auth_user =
+            "uid=${host-id}-octoprint-service,ou=users,dc=proton,dc=org";
           # TODO: Cycle this out once this is securely referenced.  This is
           # supported via my open (as of [2025-02-22]) pull request:
           # https://github.com/gillg/OctoPrint-LDAP/pull/28
-          auth_password_file = "/run/credentials/octoprint.service/ldap-password";
+          auth_password_file =
+            "/run/credentials/octoprint.service/ldap-password";
           search_base = "dc=proton,dc=org";
           # (&(ou_filter)(ou_member_filter))
           # (&(cn=%s,ou=groups,dc=proton,dc=org)(member=uid=%s,ou=users,dc=proton,dc=org))
@@ -302,6 +304,9 @@
             rev = "841504487d7c5e634a93e4bd32c71f06b974ed36";
             hash = "sha256-xxwkOgQUUt5JmqjFZIXPipH6zvq8ysTbOaU3h6RLNzs=";
           };
+          # OctoPrint 2.0 removed user roles.  Upstream still writes them on
+          # every save.  Without this patch, each LDAP login returns a 500.
+          patches = [ ./octoprint-auth-ldap-octoprint-2.patch ];
           propagatedBuildInputs = [
             pkgs.python3Packages.python-ldap
           ];
