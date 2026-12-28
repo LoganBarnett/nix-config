@@ -1,0 +1,24 @@
+Make the issuer capture group non-optional so macOS's libc regex reports it.
+
+nixpkgs bumped pass-otp from 1.2.0 to unstable-2026-05-12 (NixOS/nixpkgs#524417,
+for passage support).  That brought in upstream 3ba564ca ("Handle otpauth://
+URIs with port numbers"), which nests an optional `([^:?]+)?` issuer group
+before a new optional port group.  Bash's `=~` uses the libc regex, and on
+Darwin that is Apple's libSystem even for Nix-built bash.  Apple's regexec
+leaves BASH_REMATCH[4] empty for that pattern, so label-only URIs such as
+otpauth://totp/name?secret=... die with "missing accountname", and the error
+prints the whole URI, secret included.
+
+`([^:?]*)` matches the same URIs and keeps every group number unchanged.
+
+--- a/otp.bash
++++ b/otp.bash
+@@ -55,7 +55,7 @@
+   uri="${uri//\`/%60}"
+   uri="${uri//\"/%22}"
+ 
+-  local pattern='^otpauth:\/\/(totp|hotp)(\/(([^:?]+)?(:([^:?]*))?)(:([0-9]+))?)?\?(.+)$'
++  local pattern='^otpauth:\/\/(totp|hotp)(\/(([^:?]*)(:([^:?]*))?)(:([0-9]+))?)?\?(.+)$'
+   [[ "$uri" =~ $pattern ]] || die "Cannot parse OTP key URI: $uri"
+ 
+   otp_uri=${BASH_REMATCH[0]}

@@ -131,7 +131,21 @@ in
     # If the registration UI asks for a "verification code", just generate a
     # totp and use that.
     # See readme for other cool uses: https://github.com/tadfisher/pass-otp
-    px.pass-otp
+    #
+    # Patched so label-only URIs parse on macOS; see the patch header.  Drop
+    # once upstream fixes the regex.
+    #
+    # nixpkgs' otp.nix sets patchPhase to a plain string, which replaces the
+    # default phase that applies `patches`.  Move that string to postPatch and
+    # null patchPhase so the default runs.  TODO: upstream this to nixpkgs
+    # (otp.nix should use postPatch); then only `patches` is needed here.
+    (px.pass-otp.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [
+        ./derivations/pass-otp-darwin-regex.patch
+      ];
+      patchPhase = null;
+      postPatch = old.patchPhase;
+    }))
   ]))
   # A charting tool with a declarative language. Uses graphviz dot, ditaa,
   # and others.
