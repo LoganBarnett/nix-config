@@ -108,7 +108,7 @@ in
       # /run/current-system/sw/bin/tramp-rpc-server; the client is set to
       # tramp-rpc-deploy-never-deploy and points there.  Version-locked to the
       # client through the shared emacs-config / emacs-tramp-rpc rev.
-      flake-inputs.emacs-config.packages.${system}.tramp-rpc-server
+      pkgs.tramp-rpc-server
       # Write certificates out - these aren't present on macOS in a freely
       # available way.
       pkgs.cacert

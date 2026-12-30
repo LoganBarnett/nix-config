@@ -35,6 +35,7 @@
   (import ./gpclient.nix)
   (import ./signal-desktop.nix)
   (import ./claude-code.nix { inherit flake-inputs system; })
+  (import ./tramp-rpc-server.nix { inherit flake-inputs system; })
   (import ./opencode.nix { inherit system; })
   (import ./makemkv.nix)
   (import ./stats.nix)
