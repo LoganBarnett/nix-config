@@ -10,6 +10,7 @@
 ################################################################################
 {
   config,
+  facts,
   flake-inputs,
   lib,
   pkgs,
@@ -21,7 +22,6 @@ let
 in
 {
   age.secrets.notes-sync-ssh = {
-    rekeyFile = ../secrets/notes-sync-ssh.age;
     generator.script = "ssh-ed25519-with-pub";
     group = "nextcloud";
     mode = "0440";
@@ -69,9 +69,11 @@ in
           };
           # TODO: Move hostname and domain into facts.nix.
           user-dir = "logan";
-          git-url = "ssh://git@gitea.proton:2222/logan/notes.git";
+          git-url =
+            "ssh://git@gitea.${facts.network.domain}:2222/logan/notes.git";
           notes-relative-dir = "/${user-dir}/files/notes";
-          notes-dir = "${config.services.nextcloud.datadir}/data" + notes-relative-dir;
+          notes-dir =
+            "${config.services.nextcloud.datadir}/data" + notes-relative-dir;
         in
         ''
           ${script}/bin/notes-sync
@@ -82,7 +84,7 @@ in
       # TODO: Make this less sloppy.
       User = "nextcloud";
     };
-    # Resolves gitea.proton (git remote) at runtime, so gate on DNS being
+    # Resolves Gitea (the git remote) at runtime, so gate on DNS being
     # ready.  Without this the oneshot can race a rebuild that restarts the
     # local resolver and fails with "Could not resolve hostname".
     after = [

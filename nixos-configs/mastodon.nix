@@ -4,15 +4,17 @@
 # Three separate federation identities, each with its own PostgreSQL database,
 # Redis server, and set of systemd units:
 #
-#   proton    -- mastodon.proton       (private, internal CA)
+#   proton    -- mastodon.proton.hodon.internal       (private, internal CA)
 #   logustus  -- mastodon.logustus.com (public, ACME)
 #   meshward  -- mastodon.meshward.com (public, ACME)
 #
-# All three use Authelia on authelia.proton as their OIDC provider.
+# All three use Authelia at authelia.proton.hodon.internal as their OIDC
+# provider.
 # OMNIAUTH_ONLY disables password login; accounts are auto-provisioned on first
 # OIDC login.
 #
-# SMTP routes through Stalwart on mail.proton:587 (authenticated submission).
+# SMTP routes through Stalwart on mail.proton.hodon.internal:587 (authenticated
+# submission).
 # Each instance has its own LDAP service account so credentials are isolated.
 ################################################################################
 {
@@ -23,6 +25,7 @@
 }:
 let
   autheliaFqdn = "authelia.${facts.network.domain}";
+  protonFqdn = "mastodon.${facts.network.domain}";
 
   # Non-sensitive OIDC environment variables for one instance.  The
   # OIDC_CLIENT_SECRET is sensitive and comes separately via extraEnvFiles.
@@ -95,26 +98,11 @@ in
       });
 
   # ── LDAP service accounts for SMTP authentication ──────────────────────────
-  # One account per instance so credentials are isolated.  ldap-auth.nix
-  # auto-emits <name>-ldap-password and <name>-ldap-password-hashed secrets.
-  auth.ldap.users.mastodon-proton = {
-    fullName = "Mastodon proton SMTP service account";
-    type = "service";
-    group = "mastodon-proton";
-    managed = true;
-  };
-  auth.ldap.users.mastodon-logustus = {
-    fullName = "Mastodon logustus SMTP service account";
-    type = "service";
-    group = "mastodon-logustus";
-    managed = true;
-  };
-  auth.ldap.users.mastodon-meshward = {
-    fullName = "Mastodon meshward SMTP service account";
-    type = "service";
-    group = "mastodon-meshward";
-    managed = true;
-  };
+  # One account per instance so credentials are isolated.  The accounts are
+  # in hodon.serviceAccounts, and each instance reads its own password.
+  auth.ldap.users.mastodon-proton.group = "mastodon-proton";
+  auth.ldap.users.mastodon-logustus.group = "mastodon-logustus";
+  auth.ldap.users.mastodon-meshward.group = "mastodon-meshward";
 
   # ── OIDC env-file secrets ──────────────────────────────────────────────────
   age.secrets."mastodon-proton-oidc-env" = mkOidcEnvSecret "mastodon-proton";
@@ -134,22 +122,16 @@ in
     mkSmtpEnvSecret
       "mastodon-meshward";
 
-  # ── Internal-CA TLS leaf for the .proton instance ─────────────────────────
-  # The https module auto-generates this for FQDNs declared in
-  # services.https.fqdns, but we are using configureNginx = true on the
-  # mastodon module instead.  Declare the leaf manually so tls-leaf.nix
-  # produces the cert and key secret.
-  tls.tls-leafs."mastodon.${facts.network.domain}" = {
-    fqdn = "mastodon.${facts.network.domain}";
-    ca = config.age.secrets.proton-ca;
-  };
+  # The https module declares leaves for services.https.fqdns.  This instance's
+  # nginx server is the Mastodon module's, so its leaf is declared here.
+  tls.tls-leafs.${protonFqdn}.fqdn = protonFqdn;
 
   # ── Mastodon instances ─────────────────────────────────────────────────────
   services.mastodon.instances = {
 
     proton = {
       enable = true;
-      localDomain = "mastodon.${facts.network.domain}";
+      localDomain = protonFqdn;
       streamingProcesses = 1;
       configureNginx = true;
       smtp = {
@@ -158,11 +140,9 @@ in
         port = 587;
         fromAddress = "mastodon@${facts.network.domain}";
       };
-      extraConfig =
-        mkOidcConfig "mastodon-proton" "mastodon.${facts.network.domain}"
-        // {
-          SMTP_ENABLE_STARTTLS = "always";
-        };
+      extraConfig = mkOidcConfig "mastodon-proton" protonFqdn // {
+        SMTP_ENABLE_STARTTLS = "always";
+      };
       extraEnvFiles = [
         config.age.secrets."mastodon-proton-oidc-env".path
         config.age.secrets."mastodon-proton-smtp-env".path
@@ -242,7 +222,7 @@ in
 
   services.nginx.virtualHosts = {
 
-    "mastodon.${facts.network.domain}" = {
+    ${protonFqdn} = {
       listen = [
         {
           addr = "192.168.254.9";
@@ -254,12 +234,13 @@ in
           port = 80;
         }
       ];
-      # Disable ACME; use internal CA leaf instead.  The mastodon module sets
-      # enableACME = lib.mkDefault true (lower priority), so a plain false here
-      # wins without needing mkForce.
+      # Disable ACME; the hodon's leaf signs this name.  The mastodon module
+      # sets enableACME = lib.mkDefault true (lower priority), so a plain false
+      # here wins without needing mkForce.
       enableACME = false;
-      sslCertificate = ../secrets/tls-mastodon.proton.crt;
-      sslCertificateKey = config.age.secrets."tls-mastodon.proton.key".path;
+      sslCertificate =
+        config.hodix.tls.certificates.${protonFqdn}.certificateFile;
+      sslCertificateKey = config.hodix.tls.certificates.${protonFqdn}.keyFile;
     };
 
     "mastodon.logustus.com" = {

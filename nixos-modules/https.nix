@@ -122,14 +122,13 @@ in
       networking.firewall.allowedUDPPorts = mkMerge (
         map (fqdn-config: [ fqdn-config.externalPort ]) fqdns
       );
-      # Only generate internal-CA leaf certs for FQDNs that use internal-ca.
+      # Only ask for a certificate for FQDNs that use the hodon's root.
       # FQDNs with certSource = "acme" get their cert from the ACME module.
       tls.tls-leafs = mkMerge (
         map
           (fqdn-cfg: {
             "${fqdn-cfg.fqdn}" = {
               inherit (fqdn-cfg) fqdn;
-              ca = config.age.secrets.proton-ca;
             };
           })
           (
@@ -217,6 +216,7 @@ in
             fqdn-cfg:
             let
               policy = domainPolicyFor fqdn-cfg;
+              certificate = config.hodix.tls.certificates.${fqdn-cfg.fqdn};
               useInternalCa =
                 policy == null || policy.certSource == "internal-ca";
             in
@@ -274,14 +274,16 @@ in
               // (
                 if useInternalCa then
                   {
-                    sslCertificateKey =
-                      config.age.secrets."tls-${fqdn-cfg.fqdn}.key".path;
-                    sslCertificate = ../secrets/tls-${fqdn-cfg.fqdn}.crt;
+                    sslCertificateKey = certificate.keyFile;
+                    sslCertificate = certificate.certificateFile;
                   }
                 else
                   {
                     # DNS-01 ACME; security.acme must be configured on the host.
                     enableACME = true;
+                    # The nginx module defaults to an HTTP-01 webroot.  Null
+                    # hands the challenge type back to security.acme.
+                    acmeRoot = null;
                   }
               );
             }

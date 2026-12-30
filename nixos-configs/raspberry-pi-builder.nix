@@ -28,7 +28,7 @@ in
     ];
     # Begin Nix cache settings so we needn't build the Linux kernel.
     # Building the kernel has been problematic - the Pi we've been building this
-    # against (nickel.proton) runs for at least an hour or two and then the host
+    # against (nickel) runs for at least an hour or two and then the host
     # becomes unresponsive in any form, and has required a hard power cycle.
     # I'd prefer to build everything from source if possible.
     # When trying this via the linux-builder, we get a problem with BTS and

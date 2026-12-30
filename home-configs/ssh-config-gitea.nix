@@ -2,10 +2,10 @@
 # SSH configuration for Gitea server.
 #
 # This allows using simple git clone URLs like:
-#   git clone git@gitea.proton:logan/repo.git
+#   git clone git@gitea.proton.hodon.internal:logan/repo.git
 #
 # Instead of requiring the explicit port format:
-#   git clone ssh://git@gitea.proton:2222/logan/repo.git
+#   git clone ssh://git@gitea.proton.hodon.internal:2222/logan/repo.git
 ################################################################################
 { facts, ... }:
 {

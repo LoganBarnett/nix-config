@@ -10,14 +10,16 @@
 #   3. Run the test script unconditionally.
 #   4. Run baseline network assertions; recover and retry up to 3x if any fail.
 #   5. Gracefully disconnect VPN so the vpnc-script restores the default route.
-#   6. Run baseline assertions again to guarantee the network is healthy on exit.
+#   6. Run baseline assertions again to guarantee the network is healthy on
+#      exit.
 #   7. Exit with the test script's original exit code.
 #
 # Baseline assertions check six things: DNS resolution + IP reachability for
-# silicon.proton (local), yahoo.com (external), and api.anthropic.com (Claude
-# API).  All six must pass before the harness returns.  Any failure triggers
-# vpn-test-harness-recover followed by a retry, up to BASELINE_MAX_RETRIES
-# times.  This guarantees Claude Code always resumes on a healthy network.
+# silicon.proton.hodon.internal (local), yahoo.com (external), and
+# api.anthropic.com (Claude API).  All six must pass before the harness returns.
+# Any failure triggers vpn-test-harness-recover followed by a retry, up to
+# BASELINE_MAX_RETRIES times.  This guarantees Claude Code always resumes on a
+# healthy network.
 #
 # The test script should print everything it wants observed and must exit
 # non-zero on failure.  Do not swallow errors with >/dev/null inside it.
@@ -143,20 +145,22 @@ run_baseline_assertions() {
     fail=1
   fi
 
-  # --- 1 & 2: silicon.proton (local DNS server) ---
+  # --- 1 & 2: silicon (local DNS server) ---
+  local silicon_fqdn=silicon.proton.hodon.internal
   local silicon_ip
-  silicon_ip=$(resolve_ip silicon.proton)
+  silicon_ip=$(resolve_ip "$silicon_fqdn")
   if [ -n "$silicon_ip" ]; then
-    echo "  [DNS ] silicon.proton -> $silicon_ip  ✓"
+    echo "  [DNS ] $silicon_fqdn -> $silicon_ip  ✓"
   else
-    echo "  [DNS ] silicon.proton -> (failed; using stable fallback $SILICON_IP_STABLE)  ✗"
+    echo "  [DNS ] $silicon_fqdn -> failed  ✗"
+    echo "         Using stable fallback $SILICON_IP_STABLE."
     silicon_ip="$SILICON_IP_STABLE"
     fail=1
   fi
   if ping -c 1 -W 5 "$silicon_ip" >/dev/null 2>&1; then
-    echo "  [IP  ] silicon.proton ($silicon_ip) reachable  ✓"
+    echo "  [IP  ] $silicon_fqdn ($silicon_ip) reachable  ✓"
   else
-    echo "  [IP  ] silicon.proton ($silicon_ip) NOT reachable  ✗"
+    echo "  [IP  ] $silicon_fqdn ($silicon_ip) NOT reachable  ✗"
     fail=1
   fi
 

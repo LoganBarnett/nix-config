@@ -120,7 +120,7 @@ EOH
     * ) break ;;
   esac
 done
-host="${1:-}.proton"
+host="${1:-}.proton.hodon.internal"
 target="${1:-}"
 shift
 if [[ -z "${ssh_user-}" ]]; then

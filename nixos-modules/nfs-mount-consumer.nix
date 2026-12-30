@@ -72,7 +72,7 @@ let
 
         remoteHost = mkOption {
           type = types.str;
-          example = "silicon.proton";
+          example = "silicon.proton.hodon.internal";
           description = ''
             The remote NFS hostname, used in the WireGuard endpoint.
           '';
@@ -88,7 +88,7 @@ let
 
         vpnHost = mkOption {
           type = types.str;
-          example = "silicon-nas.proton";
+          example = "silicon-nas.proton.hodon.internal";
           description = ''
             The hostname used to reach the NFS share once the VPN is up.
           '';
@@ -128,7 +128,7 @@ let
 
         wgPeerPublicKeyFile = mkOption {
           type = types.path;
-          example = "../secrets/silicon-nfs-wireguard-key.pub";
+          example = "../secrets/generated/silicon-nfs-wireguard-key.pub";
           description = ''
             Path to the peer's public key file.
           '';

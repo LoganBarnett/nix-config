@@ -71,7 +71,7 @@ mapfile -t VPN_DNS_SERVERS < <(echo "$DNS_CONFIG" | \
   sort -u)
 
 # Extract VPN-specific search domains (exclude local domains like .local,
-# .proton, etc.).
+# .proton.hodon.internal, etc.).
 mapfile -t VPN_SEARCH_DOMAINS < <(echo "$DNS_CONFIG" | \
   grep -E "domain\[|search domain\[" | \
   awk '{print $4}' | \

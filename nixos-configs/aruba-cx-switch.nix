@@ -8,7 +8,6 @@
 {
   config,
   flake-inputs,
-  system,
   ...
 }:
 {
@@ -18,9 +17,6 @@
 
   services.nix-hapi-aruba-cx = {
     enable = true;
-    package =
-      flake-inputs.nix-hapi-provider-aruba-cx.packages.${system}.default;
-
     scopes."core-switch" = {
       provider = {
         base_url = "https://192.168.254.200";
@@ -101,6 +97,5 @@
 
   # agenix secret for the switch admin password.
   age.secrets.aruba-cx-password = {
-    rekeyFile = ../secrets/aruba-cx-password.age;
   };
 }

@@ -3,7 +3,7 @@
 #
 # Anything that names HMH/NWEA infrastructure (gateways, tenants, internal
 # hostnames, certs, env vars, the home-manager user binding) lives in
-# ~/dev/nix-config-hmh-private (gitea.proton:logan/nix-config-hmh-private),
+# ~/dev/nix-config-hmh-private (logan/nix-config-hmh-private on Gitea),
 # which extends this configuration via `darwinConfigurations.M-CL64PK702X.
 # extendModules { ... }`.  See that repo's hosts/M-CL64PK702X.nix for the rest
 # of the configuration.
@@ -155,12 +155,12 @@ in
         nixpkgs.hostPlatform = system;
         security.pki.certificateFiles = [
           "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
-          # Trust proton CA for local services.
-          ../secrets/proton-ca.crt
+          # Trust the hodon's root for local services.
+          config.hodix.tls.rootCertificateFile
         ];
         security.pki.keychain.certificateFiles = [
-          # Trust proton CA for local services.
-          ../secrets/proton-ca.crt
+          # Trust the hodon's root for local services.
+          config.hodix.tls.rootCertificateFile
         ];
         system.stateVersion = 5;
         system.activationScripts.postActivation.text = ''

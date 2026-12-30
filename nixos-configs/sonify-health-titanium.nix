@@ -1,6 +1,7 @@
 {
   config,
   facts,
+  lib,
   pkgs,
   ...
 }:
@@ -17,7 +18,8 @@
       baseUrl = "https://titanium-sonify.${facts.network.domain}";
       issuer = "https://authelia.${facts.network.domain}";
       clientId = "titanium-sonify";
-      clientSecretFile = config.age.secrets.titanium-sonify-oidc-client-secret.path;
+      clientSecretFile =
+        config.age.secrets.titanium-sonify-oidc-client-secret.path;
     };
     # Use plughw: (direct hardware with format conversion) instead of
     # relying on ALSA hint enumeration, which routes through dmix.
@@ -99,7 +101,15 @@
     heartbeats = [
       {
         name = "internal";
-        command = "${pkgs.fping}/bin/fping -q -t 4000 -r 1 192.168.254.254 192.168.254.9 silicon.proton";
+        command = lib.concatStringsSep " " [
+          "${pkgs.fping}/bin/fping"
+          "--quiet"
+          "--timeout=4000"
+          "--retry=1"
+          config.hodon.networks.legacy.ipv4.gateway
+          config.hodon.hosts.silicon.interfaces.legacy.ipv4.address
+          "silicon.${config.hodon.domain}"
+        ];
         resultMode = "exit-code";
         cycleSecs = 15.0;
         playback = "clock";
@@ -125,7 +135,16 @@
       }
       {
         name = "external";
-        command = "${pkgs.fping}/bin/fping -q -t 4000 -r 1 208.67.222.222 9.9.9.9 resolver1.opendns.com api.anthropic.com";
+        command = lib.concatStringsSep " " [
+          "${pkgs.fping}/bin/fping"
+          "--quiet"
+          "--timeout=4000"
+          "--retry=1"
+          "208.67.222.222"
+          "9.9.9.9"
+          "resolver1.opendns.com"
+          "api.anthropic.com"
+        ];
         resultMode = "exit-code";
         cycleSecs = 15.0;
         playback = "clock";
@@ -168,7 +187,9 @@
       }
       {
         name = "gpu";
-        command = "${pkgs.gawk}/bin/awk 'BEGIN{getline v < \"${config.hardware.amdGpuCard.sysfsPath}/gpu_busy_percent\"; printf \"%.2f\\n\", v/100}'";
+        command = "${pkgs.gawk}/bin/awk 'BEGIN{getline v < \"${
+          config.hardware.amdGpuCard.sysfsPath
+        }/gpu_busy_percent\"; printf \"%.2f\\n\", v/100}'";
         resultMode = "stdout";
         cycleSecs = 15.0;
         playback = "continuous";

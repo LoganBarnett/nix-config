@@ -35,7 +35,6 @@ in
 {
   age.secrets."${host-id}-wireguard-server" = {
     generator.script = "wireguard-priv";
-    rekeyFile = ../../secrets/${host-id}-wireguard-server.age;
   };
   imports = builtins.map wireguard-client-peer peers;
   environment.systemPackages = [

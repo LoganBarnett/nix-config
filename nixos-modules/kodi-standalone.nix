@@ -246,7 +246,6 @@ in
           generator.script = "long-passphrase";
           group = cfg.systemGroup;
           mode = "0440";
-          rekeyFile = ../secrets/kodi-passphrase.age;
         };
         age.secrets.kodi-passphrase-hashed = {
           generator = {

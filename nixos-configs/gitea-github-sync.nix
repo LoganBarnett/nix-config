@@ -1,7 +1,7 @@
 ################################################################################
 # Keep the gitea copies of the flake inputs current with GitHub.
 #
-# nix-config-private rewrites every LoganBarnett GitHub input to gitea.proton so
+# nix-config-private rewrites every LoganBarnett GitHub input to Gitea so
 # unpublished changes can be deployed; this is the other half, so changes that
 # land on GitHub first (merged pull requests, pushes from another machine) still
 # reach gitea.  Branches follow what the flakes pin: forks list only the branch

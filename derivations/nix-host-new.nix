@@ -4,8 +4,6 @@
   git,
   jq,
   nix,
-  openssh,
-  rage,
   writeShellApplication,
 }:
 writeShellApplication {
@@ -16,8 +14,6 @@ writeShellApplication {
     git
     jq
     nix
-    openssh
-    rage
   ];
   text = builtins.readFile ../scripts/nix-host-new;
 }

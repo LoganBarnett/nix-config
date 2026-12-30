@@ -12,14 +12,12 @@
   ];
   age.secrets."${host-id}-wireguard-client" = {
     generator.script = "wireguard-priv";
-    rekeyFile = ../../secrets/${host-id}-wireguard-client.age;
   };
   # At least one host needs to make an accounting for the non-NixOS / nix-darwin
   # hosts that will join the VPN.  This should become a dynamic list, but that
   # will require some legerdemain for another day.
   age.secrets."manganese-wireguard-client" = {
     generator.script = "wireguard-priv";
-    rekeyFile = ../../secrets/manganese-wireguard-client.age;
   };
   nixpkgs.overlays = [
     (final: prev: {
@@ -57,9 +55,9 @@
             "192.168.102.${vpn-host-ip}"
           ];
           # DNS is intentionally omitted here.  On macOS, darwin-configs/
-          # proton-network.nix installs an /etc/resolver/proton file that
-          # routes .proton queries to the home DNS server without overriding
-          # the system resolver for all other traffic.
+          # proton-network.nix installs an /etc/resolver file for the hodon's
+          # domain that routes its queries to the home DNS server without
+          # overriding the system resolver for all other traffic.
           listenPort = 51820;
           # null means automatic for MTU settings.
           mtu = null;
@@ -77,7 +75,7 @@
               presharedKeyFile = null;
               publicKey =
                 builtins.readFile
-                  ../../secrets/silicon-wireguard-server.pub;
+                  ../../secrets/generated/silicon-wireguard-server.pub;
             }
           ];
           privateKeyFile =
@@ -108,7 +106,7 @@
               presharedKeyFile = null;
               publicKey =
                 builtins.readFile
-                  ../../secrets/silicon-wireguard-server.pub;
+                  ../../secrets/generated/silicon-wireguard-server.pub;
             }
           ];
           privateKeyFile =

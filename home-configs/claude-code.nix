@@ -578,12 +578,14 @@ in
         ```sh
         cd ~/dev/<project-name>
         tea repo create --name <project-name>
-        git remote add origin ssh://git@gitea.proton:2222/$USER/<project-name>.git
+        git remote add origin \
+          ssh://git@gitea.proton.hodon.internal:2222/$USER/<project-name>.git
         git push -u origin master
         ```
 
         Use `$USER` as the Gitea username.  The clone URL must use
-        `ssh://git@gitea.proton:2222/` -- `tea` generates incorrect URLs.
+        `ssh://git@gitea.proton.hodon.internal:2222/` -- `tea` generates
+        incorrect URLs.
 
         ## 6. Verify
 

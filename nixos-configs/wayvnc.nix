@@ -1,12 +1,18 @@
 ################################################################################
 #
 ################################################################################
-{ config, host-id, lib, pkgs, ... }: {
+{
+  config,
+  host-id,
+  lib,
+  pkgs,
+  ...
+}:
+{
   # age.secrets."${host-id}-vnc-password" = {
   #   generator.script = "long-passphrase";
   #   mode = "0600";
   #   owner = "logan";
-  #   rekeyFile = ../secrets/${host-id}-vnc-password.age;
   # };
   home-manager.users.logan = {
     imports = [
@@ -21,7 +27,7 @@
     };
   };
   home-manager = {
-  # manual.manpages.enable = false;
+    # manual.manpages.enable = false;
     useGlobalPkgs = true;
     useUserPackages = true;
     # generateManual.manpages.enable = false;

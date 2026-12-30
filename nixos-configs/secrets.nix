@@ -1,104 +1,34 @@
 ################################################################################
-# Manage secret generators and declare all secrets here.
+# Secrets common to every host.  hodix lays out agenix-rekey from the hodon's
+# facts: the master identity, the host keys, and where each kind of file sits
+# under secrets/.  What remains here is what hodix does not know about.
 #
-# This makes heavy use of agenix-rekey to declare secrets that are encrypted per
-# host by both a master key and host keys.  These secrets do not wind up in the
-# Nix store though they are manage declaratively.
-#
-# There are some challenges when a secret is managed or needed at _build_ time
-# (as opposed to, for example, a service that reads in a secret when it starts).
-# I don't have specific steps for getting around that yet.
-#
-# To decrypt a secret manually, use `rage --decrypt <file>.age`.  You will be
-# prompted for the master password's key (which is the 3rd one I've create, "-3"
-# as a suffix).  I don't know if the .pub file matters or not.
+# To decrypt a secret by hand, use `rage --decrypt <file>.age` with the master
+# identity at secrets/master.age.
 ################################################################################
 {
-  config,
-  facts,
   flake-inputs,
-  host-id,
-  lib,
   pkgs,
-  system,
   ...
 }:
-let
-in
 {
   nixpkgs.overlays = [
     flake-inputs.agenix.overlays.default
     # This lets us include the agenix-rekey package.
     flake-inputs.agenix-rekey.overlays.default
   ];
-  age.rekey = {
-    # TODO:  This is the host key, and we should call it that instead of the pub
-    # key.  The .pub is the pub key, but we also have a private key and having
-    # that called the pub-key doesn't make sense.  Make sure to capture other
-    # references, and rename what's already on disk.
-    hostPubkey = ../secrets/${host-id}-pub-key.pub;
-    masterIdentities = [
-      # Supplying the pubkey alongside the identity lets encryption-only
-      # operations (rekey, generate) proceed without prompting for the master
-      # passphrase - see secrets.org for the one-time pubkey generation.
-      (
-        let
-          master-identity = import ../secrets/master-identity.nix;
-        in
-        {
-          identity = ../secrets + "/${master-identity.identity}";
-          pubkey = ../secrets + "/${master-identity.pubkey}";
-        }
-      )
-    ];
-    # Must be relative to the flake.nix file.
-    localStorageDir = ../secrets/rekeyed/${host-id};
-    generatedSecretsDir = ../secrets/generated;
-    secretsDir = ../secrets;
-    # These fields are labeled as missing with:
-    #  The option `age.rekey.userFlake' does not exist. Definition values:
-    # userFlake = flake-inputs.self;
-    # nodes = flake-inputs.self.nixosConfigurations;
-    storageMode = "local";
-  };
 
-  age.secrets.proton-ca = {
-    intermediary = true;
-    rekeyFile = ../secrets/proton-ca.age;
-    settings = {
-      tls = {
-        domain = facts.network.domain;
-        subject = {
-          country = "US";
-          state = "Oregon";
-          location = "Portland";
-          organization = "Barnett family";
-          organizational-unit = "IT Department";
-        };
-        validity = 365 * 5;
-      };
-    };
-    generator.script = "tls-ca-root";
-  };
-
-  age.secrets.builder-key-blue = {
-    generator.script = "ssh-ed25519-with-pub";
-    rekeyFile = ../secrets/builder-key-blue.age;
-    # Don't set a custom path - let agenix manage it in /run/agenix.  Setting a
-    # custom path in /etc/nix conflicts with nix-darwin's environment.etc
-    # management, which causes nix-darwin to rename the file with a
-    # .before-nix-darwin suffix.
-    # path = "/etc/nix/builder-agenix-key";
-  };
-
-  age.secrets.builder-key-green = {
-    generator.script = "ssh-ed25519-with-pub";
-  };
+  # Don't set a custom path - let agenix manage it in /run/agenix.  Setting a
+  # custom path in /etc/nix conflicts with nix-darwin's environment.etc
+  # management, which causes nix-darwin to rename the file with a
+  # .before-nix-darwin suffix.
+  age.secrets.builder-key-blue.generator.script = "ssh-ed25519-with-pub";
+  age.secrets.builder-key-green.generator.script = "ssh-ed25519-with-pub";
 
   # If you're here because you can't find /run/agenix, you're probably on
-  # darwin/macOS and you don't have any host keys in /etc/ssh.  Provision them
-  # with `nix-host-new <host>` from the nix-config checkout, then copy them into
-  # place by running `nix-host-key-install` on the host in question, with this
+  # darwin/macOS and you don't have any host keys in /etc/ssh.  `agenix
+  # generate` mints the key for a host in the facts.  Copy it into place by
+  # running `nix-host-key-install` on the host in question, with this
   # repository in place (which you have to have cloned to make the executable
   # available anyways).  Then you should find a /run/agenix.
   #
@@ -106,24 +36,6 @@ in
   age.secretsDir = "/run/agenix";
 
   imports = [
-    # This should work equally for macOS.  This and the darwinModules version
-    # both reference the same file.
-    flake-inputs.agenix.nixosModules.default
-    # agenix-rekey now sets _class on its modules, so we must select the
-    # correct one for the platform to avoid a class mismatch error.  We use
-    # `system` rather than `pkgs.stdenv.hostPlatform.isDarwin` because `pkgs`
-    # is not fully resolved during `imports` evaluation -- using it here risks
-    # infinite recursion since `pkgs` is shaped by the modules being imported.
-    (
-      if lib.strings.hasSuffix "-darwin" system then
-        flake-inputs.agenix-rekey.darwinModules.default
-      else
-        flake-inputs.agenix-rekey.nixosModules.default
-    )
-    # The installSecretFn fork (flake input agenix) makes this unnecessary.
-    # Re-enable if the fork is dropped and MAX_ARG_STRLEN problems return.
-    # ../nixos-modules/agenix-compact-activation.nix
-    flake-inputs.agenix-rekey-generators.nixosModules.default
     # Runs a derivation from this repository, so it cannot move out with the
     # rest.
     ../agenix/agenix-rekey-generator-mosquitto-password-file.nix
@@ -136,19 +48,4 @@ in
     # Rage is a Rust based Age that claims a more consistent CLI API.
     pkgs.rage
   ];
-  # These files are not actually temporary files, especially if the "-" at the
-  # end is included to keep systemd from cleaning up the directory (at some
-  # point?).  See
-  # https://discourse.nixos.org/t/is-it-possible-to-declare-a-directory-creation-in-the-nixos-configuration/27846/6
-  # for Nix usage, and see
-  # https://www.freedesktop.org/software/systemd/man/latest/tmpfiles.d.html for
-  # the systemd documentation on the topic.
-  # Unfortunately, there might be a loading order problem with this and other
-  # build-time scripts.  Can I use a variable for the directory so it is
-  # resolved before any secrets are used?  Or perhaps just some settings in
-  # age.secretsDir to ensure the directory exists.
-  # Since this doesn't use a declarative approach, I am opting not to use it.
-  # systemd.tmpfiles.rules = [
-  #   "d /etc/secrets 0770 nixbld nixbld -"
-  # ];
 }

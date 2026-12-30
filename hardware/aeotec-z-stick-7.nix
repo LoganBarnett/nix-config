@@ -9,7 +9,8 @@ let
     "authenticated"
     "access-control"
   ];
-  device-path = "/dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_64d2edfddf7ced11ac6adbf3fdf7b791-if00-port0";
+  device-path =
+    "/dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_64d2edfddf7ced11ac6adbf3fdf7b791-if00-port0";
 in
 {
   hardware.aeotec-z-stick-7.serialPort = device-path;
@@ -20,7 +21,6 @@ in
         value = {
           generator.script = "hex";
           settings.length = 16;
-          rekeyFile = ../secrets/aeotec-z-stick-7-zwave-js-${key}-key.age;
         };
       }) keys
     ))
@@ -32,7 +32,6 @@ in
             key: config.age.secrets."aeotec-z-stick-7-zwave-js-${key}-key"
           ) keys;
         };
-        rekeyFile = ../secrets/aeotec-z-stick-7-zwave-js-security-file.age;
         settings.templateFile = pkgs.writeTextFile {
           name = "zwave-js-security.json";
           text = ''
@@ -54,7 +53,6 @@ in
             key: config.age.secrets."aeotec-z-stick-7-zwave-js-${key}-key"
           ) keys;
         };
-        rekeyFile = ../secrets/aeotec-z-stick-7-zwave-js-ui-security-file.age;
         settings.templateFile = pkgs.writeTextFile {
           name = "zwave-js-ui-security.json";
           text = ''

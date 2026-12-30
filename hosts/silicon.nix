@@ -33,7 +33,8 @@ in
     ../nixos-configs/notes-sync.nix
     ../nixos-configs/ntfy.nix
     ../nixos-configs/ncps.nix
-    ../nixos-configs/dns-server.nix
+    ../nixos-configs/blocky.nix
+    ../nixos-configs/dns-aliases-from-nodes.nix
     ../nixos-configs/dns-smart-block.nix
     ../nixos-configs/unbound.nix
     ../nixos-modules/grafana.nix
@@ -234,15 +235,15 @@ in
     }
   ];
 
-  # Add secondary IPs from facts.network.hosts.silicon.extraAddresses to the
-  # physical NIC.  dhcp-server.nix contributes the primary /24 address (.9) on
-  # the same interface.  NixOS merges list attributes across modules, so all
-  # addresses coexist.
-  networking.interfaces.${facts.network.hosts.silicon.networkInterface}.ipv4.addresses =
-    builtins.map (ipv4: {
-      address = "${facts.network.subnets.barnett-main}.${toString ipv4}";
-      prefixLength = 32;
-    }) (builtins.attrValues facts.network.hosts.silicon.extraAddresses);
+  # The secondary addresses from facts.network.hosts.silicon.extraAddresses, on
+  # the unit hodix writes for the legacy interface.  networkd applies the first
+  # unit whose match fits, so a second unit for the same link would be ignored.
+  systemd.network.networks."10-legacy".address = builtins.map (
+    ipv4: "${facts.network.subnets.barnett-main}.${toString ipv4}/32"
+  ) (builtins.attrValues facts.network.hosts.silicon.extraAddresses);
+  # Three ports of the quad NIC have no cable.  A DHCP client on them does
+  # nothing, and networkd-wait-online waits for them until it gives up.
+  networking.useDHCP = lib.mkForce false;
 
   # Rename the Intel quad NIC port cabled to the provisioning switch.
   #

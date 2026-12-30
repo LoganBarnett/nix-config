@@ -48,13 +48,12 @@ let
       # path but also put this file in the nix store where we can get to it.
       publicKey =
         builtins.readFile
-          ../../secrets/${host-id}-wireguard-client.pub;
+          ../../secrets/generated/${host-id}-wireguard-client.pub;
       allowedIPs = [ "${vpn-subnet-prefix}.${ip}/32" ];
     };
   wireguard-client-secret = host-id: {
     "${host-id}-wireguard-client" = {
       generator.script = "wireguard-priv";
-      rekeyFile = ../../secrets/${host-id}-wireguard-client.age;
     };
   };
   clientPeers = builtins.map wireguard-client-peer peers;
@@ -84,7 +83,6 @@ in
   age.secrets = {
     "${host-id}-wireguard-server" = {
       generator.script = "wireguard-priv";
-      rekeyFile = ../../secrets/${host-id}-wireguard-server.age;
     };
   }
   // (lib.attrsets.mergeAttrsList (

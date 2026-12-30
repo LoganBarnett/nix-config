@@ -1,6 +1,7 @@
 {
   config,
   facts,
+  lib,
   pkgs,
   ...
 }:
@@ -48,7 +49,8 @@
       baseUrl = "https://silicon-sonify.${facts.network.domain}";
       issuer = "https://authelia.${facts.network.domain}";
       clientId = "silicon-sonify";
-      clientSecretFile = config.age.secrets.silicon-sonify-oidc-client-secret.path;
+      clientSecretFile =
+        config.age.secrets.silicon-sonify-oidc-client-secret.path;
     };
     patches = {
       medbay-ok = {
@@ -138,7 +140,15 @@
     heartbeats = [
       {
         name = "internal";
-        command = "${pkgs.fping}/bin/fping -q -t 4000 -r 1 192.168.254.254 192.168.254.6 titanium.proton";
+        command = lib.concatStringsSep " " [
+          "${pkgs.fping}/bin/fping"
+          "--quiet"
+          "--timeout=4000"
+          "--retry=1"
+          config.hodon.networks.legacy.ipv4.gateway
+          config.hodon.hosts.titanium.interfaces.legacy.ipv4.address
+          "titanium.${config.hodon.domain}"
+        ];
         resultMode = "exit-code";
         cycleSecs = 15.0;
         playback = "clock";
@@ -164,7 +174,16 @@
       }
       {
         name = "external";
-        command = "${pkgs.fping}/bin/fping -q -t 4000 -r 1 208.67.222.222 9.9.9.9 resolver1.opendns.com api.anthropic.com";
+        command = lib.concatStringsSep " " [
+          "${pkgs.fping}/bin/fping"
+          "--quiet"
+          "--timeout=4000"
+          "--retry=1"
+          "208.67.222.222"
+          "9.9.9.9"
+          "resolver1.opendns.com"
+          "api.anthropic.com"
+        ];
         resultMode = "exit-code";
         cycleSecs = 15.0;
         playback = "clock";
@@ -207,7 +226,9 @@
       }
       {
         name = "cpu";
-        command = "${pkgs.gawk}/bin/awk '{nproc='\"$(${pkgs.coreutils}/bin/nproc)\"'; printf \"%.2f\\n\", $1/nproc}' /proc/loadavg";
+        command = "${pkgs.gawk}/bin/awk '{nproc='\"$(${
+          pkgs.coreutils
+        }/bin/nproc)\"'; printf \"%.2f\\n\", $1/nproc}' /proc/loadavg";
         resultMode = "stdout";
         cycleSecs = 15.0;
         playback = "loop";

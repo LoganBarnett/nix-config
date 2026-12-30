@@ -46,7 +46,7 @@ in
                   }} while the host itself answers.  Every rule and panel fed by
                   that exporter now reads as healthy with nothing behind it.
                   Check the service on the host, and that {{ $labels.instance }}
-                  is reachable from prometheus.proton.
+                  is reachable from prometheus.proton.hodon.internal.
                 '';
               };
             }

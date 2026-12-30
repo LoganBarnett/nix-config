@@ -38,7 +38,7 @@ in
           #   inherit host-id;
           #   listen-port = 443;
           #   server-port = comfyui-port;
-          #   fqdn = "${host-id}.proton";
+          #   fqdn = "${host-id}.${facts.network.domain}";
           # })
         ];
       }

@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 ################################################################################
 # Temporary DNS cleanup script to remove VPN search domains from global config.
-# This allows local domains like .proton to resolve without VPN interference.
+# This allows local domains like .proton.hodon.internal to resolve without VPN
+# interference.
 ################################################################################
 
 set -e
 
 echo "Cleaning up global DNS search domains..."
 
-# Set global DNS to only use local search domain (.proton) and local DNS server.
+# Set global DNS to only use local search domain (.proton.hodon.internal) and
+# local DNS server.
 sudo /usr/sbin/scutil << 'EOF'
 d.init
 d.add SearchDomains * proton
@@ -21,5 +23,6 @@ EOF
 sudo dscacheutil -flushcache
 sudo killall -HUP mDNSResponder 2>/dev/null || true
 
-echo "DNS cleanup complete. Local .proton domains should now resolve correctly."
+echo "DNS cleanup complete."
+echo "Local .proton.hodon.internal domains should now resolve correctly."
 echo "You may need to reconnect to VPN after running proton-deploy."

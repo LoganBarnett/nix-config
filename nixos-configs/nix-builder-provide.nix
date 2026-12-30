@@ -21,7 +21,7 @@ in
       createHome = true;
       openssh = {
         authorizedKeys.keys = [
-          (builtins.readFile ../secrets/builder-key-blue.pub)
+          (builtins.readFile ../secrets/generated/builder-key-blue.pub)
           (builtins.readFile ../secrets/generated/builder-key-green.pub)
         ];
       };

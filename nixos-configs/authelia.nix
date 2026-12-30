@@ -18,6 +18,7 @@
 }:
 let
   inherit (lib) pipe;
+  base-dn = config.hodix.ldap.server.baseDn;
   inherit (lib.attrsets)
     attrNames
     filterAttrs
@@ -126,20 +127,14 @@ in
     "authelia"
     "sso"
   ];
-  # LDAP service account for Authelia's bind DN.  Declaring the user here
-  # causes the ldap-auth module to auto-generate two agenix secrets:
-  #   ${host-id}-authelia-service-ldap-password        (plaintext passphrase)
-  #   ${host-id}-authelia-service-ldap-password-hashed (slapd hash)
-  # The reconciler keeps the LDAP entry's userPassword in sync automatically.
-  auth.ldap.users."${host-id}-authelia-service" = {
-    fullName = "${host-id}-authelia-service";
-    description = "Authelia LDAP bind account on ${host-id}.";
-  };
+  # LDAP service account for Authelia's bind DN.  Declaring it here hands this
+  # host the password hodix holds for the account.
+  auth.ldap.users."${host-id}-authelia-service" = { };
 
   # Grant the Authelia service account write access to userPassword so it can
   # perform password resets on behalf of users.
-  services.ldap-server.passwordWriteDNs = [
-    "uid=${host-id}-authelia-service,ou=users,dc=proton,dc=org"
+  hodix.ldap.server.passwordWriteDns = [
+    "uid=${host-id}-authelia-service,ou=users,${base-dn}"
   ];
 
   # The NixOS authelia module runs the service as "authelia-<instance>", i.e.
@@ -220,7 +215,7 @@ in
           address = "ldaps://ldap.${facts.network.domain}";
           timeout = "20 seconds";
           start_tls = false;
-          base_dn = "dc=proton,dc=org";
+          base_dn = "${base-dn}";
           additional_users_dn = "ou=users";
           additional_groups_dn = "ou=groups";
           # Allow login by either uid (username) or mail address.
@@ -238,7 +233,7 @@ in
           };
           # Bind DN; password delivered via
           # AUTHELIA_AUTHENTICATION_BACKEND_LDAP_PASSWORD_FILE.
-          user = "uid=${host-id}-authelia-service,ou=users,dc=proton,dc=org";
+          user = "uid=${host-id}-authelia-service,ou=users,${base-dn}";
         };
       };
       access_control = {
@@ -278,8 +273,8 @@ in
               "https://authelia.${facts.network.domain}";
             # "proton" is on the public suffix list so a wildcard cookie
             # domain is not possible.  The session cookie lives on
-            # authelia.proton; OIDC flows redirect through here so other
-            # services don't need to share the cookie directly.
+            # authelia.proton.hodon.internal; OIDC flows redirect through here
+            # so other services don't need to share the cookie directly.
             domain = "authelia.${facts.network.domain}";
           }
         ];

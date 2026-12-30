@@ -32,7 +32,8 @@
           d
           // {
             public-key = lib.strings.trim (
-              builtins.readFile ../secrets/${d.host-id}-wireguard-client.pub
+              builtins.readFile
+                ../secrets/generated/${d.host-id}-wireguard-client.pub
             );
           }
         ))
@@ -67,7 +68,8 @@
           d
           // {
             public-key = lib.strings.trim (
-              builtins.readFile ../secrets/${d.host-id}-wireguard-client.pub
+              builtins.readFile
+                ../secrets/generated/${d.host-id}-wireguard-client.pub
             );
           }
         ))
@@ -123,7 +125,8 @@
         datasource = "Prometheus";
         targets = [
           {
-            expr = "sum by (interface) (rate(wireguard_received_bytes_total[5m]))";
+            expr =
+              "sum by (interface) (rate(wireguard_received_bytes_total[5m]))";
             legendFormat = "{{interface}} RX";
             refId = "A";
           }

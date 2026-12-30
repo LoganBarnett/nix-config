@@ -12,11 +12,7 @@ di@{
     ../nixos-modules/environment-file-secrets.nix
   ];
   networking.dnsAliases = [ "chronicle-proxy" ];
-  age.secrets = {
-    openai-api-key = {
-      rekeyFile = ../secrets/chronicle-proxy-openai-api-key.age;
-    };
-  };
+  age.secrets.openai-api-key = { };
   services.https.fqdns."chronicle-proxy.${facts.network.domain}" = {
     enable = true;
     internalPort = config.services.chronicle-proxy.port;

@@ -55,11 +55,7 @@
   imports = [
     ../nixos-modules/octoprint-shim.nix
   ];
-  auth.ldap.users."${host-id}-octoprint-service" = {
-    fullName = "${host-id}-octoprint-service";
-    description = "OctoPrint service account on ${host-id}.";
-    group = "root";
-  };
+  auth.ldap.users."${host-id}-octoprint-service" = { };
   auth.ldap.groups."3d-printer-printers" = {
     description = "People who can use 3D printers.";
   };
@@ -197,17 +193,19 @@
         # Right now I see nothing.
         auth_ldap = {
           uri = "ldaps://ldap.${facts.network.domain}";
-          auth_user =
-            "uid=${host-id}-octoprint-service,ou=users,dc=proton,dc=org";
+          auth_user = "uid=${host-id}-octoprint-service,ou=users,${
+            config.hodix.ldap.server.baseDn
+          }";
           # TODO: Cycle this out once this is securely referenced.  This is
           # supported via my open (as of [2025-02-22]) pull request:
           # https://github.com/gillg/OctoPrint-LDAP/pull/28
           auth_password_file =
             "/run/credentials/octoprint.service/ldap-password";
-          search_base = "dc=proton,dc=org";
+          search_base = config.hodix.ldap.server.baseDn;
           # (&(ou_filter)(ou_member_filter))
-          # (&(cn=%s,ou=groups,dc=proton,dc=org)(member=uid=%s,ou=users,dc=proton,dc=org))
-          # (&(cn=3d-printers,ou=groups,dc=proton,dc=org)(member=uid=logan,ou=users,dc=proton,dc=org))
+          # (&(cn=%s,ou=groups,<base>)(member=uid=%s,ou=users,<base>))
+          # (&(cn=3d-printers,ou=groups,<base>)
+          #   (member=uid=logan,ou=users,<base>))
           ou_filter = "cn=%s";
           ou_member_filter = "member=%s";
           ou = "3d-printer-printers, 3d-printer-admins";

@@ -1,7 +1,7 @@
 ################################################################################
 # Hold the deploy identity: the SSH key proton-deploy uses to log into
-# deployment targets as root.  Targets accept it by importing
-# ../nixos-configs/deploy-identity-target.nix.  See docs/deploy-identity.org.
+# deployment targets as root.  Targets accept it through hodix's deploy-target
+# facts module, which every NixOS host imports.
 ################################################################################
 { config, facts, ... }:
 {

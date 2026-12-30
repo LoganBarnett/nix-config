@@ -221,7 +221,7 @@ in
     ${config.system.primaryUser} ALL=(root) NOPASSWD: /bin/launchctl print *
   '';
   security.pki.keychain.certificateFiles = [
-    ./secrets/proton-ca.crt
+    config.hodix.tls.rootCertificateFile
   ];
   networking = {
     applicationFirewall = {

@@ -108,17 +108,17 @@ in
         "rpi-build.${facts.network.domain}"
         "cobalt.${facts.network.domain}"
       ];
-      publicKeyFile = ../secrets/cobalt-pub-key.pub;
+      publicKeyFile = ../secrets/generated/cobalt-ssh-host-key.pub;
     };
     "silicon.${facts.network.domain}" = {
       hostNames = [ "silicon.${facts.network.domain}" ];
-      publicKeyFile = ../secrets/silicon-pub-key.pub;
+      publicKeyFile = ../secrets/generated/silicon-ssh-host-key.pub;
     };
   };
 
   environment.etc."nix/builder_ed25519.pub".text =
     builtins.readFile
-      ../secrets/builder-key-blue.pub;
+      ../secrets/generated/builder-key-blue.pub;
 
   # Allow wheel users to run nix-remote-builder-doctor without a password.
   # The tool reads the builder SSH private key at

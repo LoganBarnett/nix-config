@@ -40,7 +40,6 @@
         config.age.secrets.mautrix-signal-appservice-token
       ];
     };
-    rekeyFile = ../secrets/mautrix-signal-homeserver-token-environment.age;
   };
   age.secrets.mautrix-signal-homeserver-token-environment = {
     generator = {
@@ -50,7 +49,6 @@
         config.age.secrets.mautrix-signal-homeserver-token
       ];
     };
-    rekeyFile = ../secrets/mautrix-signal-homeserver-token-environment.age;
   };
   age.secrets.mautrix-signal-environment-file-aggregate = {
     generator = {
@@ -118,7 +116,8 @@
         message_status_events = true;
       };
       network = {
-        displayname_template = "{{or .ProfileName .PhoneNumber \"Unknown user\"}}";
+        displayname_template =
+          "{{or .ProfileName .PhoneNumber \"Unknown user\"}}";
       };
       direct_media = {
         server_key = "";

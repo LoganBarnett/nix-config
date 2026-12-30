@@ -31,7 +31,7 @@
   # Avahi = mDNS/Bonjour. Needed for discovery.
   services.avahi = {
     enable = true;
-    # domainName = "${host-id}.proton";
+    # domainName = "${host-id}.${facts.network.domain}";
     # Enable .local name resolution (IPv4)
     nssmdns4 = true;
     # Enable .local name resolution (IPv6).

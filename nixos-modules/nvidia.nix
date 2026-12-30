@@ -248,9 +248,9 @@ in
     # true causes nixpkgs to rebuild a wide range of unrelated packages (Firefox,
     # ffmpeg, etc.) with CUDA variants that are not present in any binary cache,
     # turning a gaming rig into a multi-hour compile farm.  Enable CUDA support
-    # per-package instead: services.ollama.acceleration = "cuda", pytorch-bin for
-    # Python, etc.
+    # per-package instead: services.ollama.package = pkgs.ollama-cuda,
+    # pytorch-bin for Python, etc.
   };
-  services.ollama.acceleration = "cuda";
+  services.ollama.package = pkgs.ollama-cuda;
   services.xserver.videoDrivers = [ "nvidia" ];
 }

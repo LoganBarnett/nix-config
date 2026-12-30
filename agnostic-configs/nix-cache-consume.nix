@@ -26,7 +26,7 @@ in
       "https://${binaryCache.ncpsAlias}.${domain}"
     ];
     extra-trusted-public-keys = [ atticPublicKey ];
-    # Off the LAN the .proton caches are unreachable; fail fast so Nix moves on
+    # Off the LAN the hodon's caches are unreachable; fail fast so Nix moves on
     # to cache.nixos.org instead of hanging on every path.
     connect-timeout = 5;
   };

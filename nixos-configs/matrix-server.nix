@@ -7,17 +7,14 @@
 }:
 let
   fqdn = "matrix.${facts.network.domain}";
+  base-dn = config.hodix.ldap.server.baseDn;
 in
 {
   networking.dnsAliases = [ "matrix" ];
   services.https.fqdns."${fqdn}" = {
     serviceNameForSocket = "matrix-synapse";
   };
-  auth.ldap.users."${host-id}-matrix-service" = {
-    fullName = "${host-id}-matrix-service";
-    description = "Matrix service account on ${host-id}.";
-    group = "matrix";
-  };
+  auth.ldap.users."${host-id}-matrix-service".group = "matrix";
   auth.ldap.groups."matrix-users" = {
     description = "People who can use Matrix.";
   };
@@ -55,8 +52,8 @@ in
             enable = true;
             uri = "ldaps://ldap.${facts.network.domain}";
             start_tls = false;
-            base = "dc=proton,dc=org";
-            bind_dn = "uid=${host-id}-matrix-service,ou=users,dc=proton,dc=org";
+            base = base-dn;
+            bind_dn = "uid=${host-id}-matrix-service,ou=users,${base-dn}";
             bind_password_file =
               "/run/credentials/matrix-synapse.service/ldap-password";
             attributes = {
@@ -66,12 +63,16 @@ in
             };
             # Only allow users who are members of matrix-users
             filter =
-              "(&(objectClass=person)(memberOf=cn=matrix-users,ou=groups,dc=proton,dc=org))";
+              "(&(objectClass=person)(memberOf=cn=matrix-users,ou=groups,${
+                base-dn
+              }))";
             # Optional: fallback for local DB auth if needed
             allowLocalPasswords = false;
             # Define who gets admin privileges
             adminFilter =
-              "(&(objectClass=person)(memberOf=cn=matrix-admins,ou=groups,dc=proton,dc=org))";
+              "(&(objectClass=person)(memberOf=cn=matrix-admins,ou=groups,${
+                base-dn
+              }))";
           };
         }
       ];

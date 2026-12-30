@@ -25,8 +25,6 @@ in
 {
   networking.dnsAliases = [ "gitea" ];
   auth.ldap.users.${ldapServiceUser} = lib.mkIf ldap-enabled {
-    fullName = ldapServiceUser;
-    description = "Gitea service account on ${host-id}.";
     group = service;
   };
   auth.ldap.groups."gitea-users" = lib.mkIf ldap-enabled {
@@ -83,13 +81,15 @@ in
       #   PROVIDER = "openidConnect";
       #   CLIENT_ID = "gitea";
       #   CLIENT_SECRET = "your-client-secret";
-      #   OPENID_CONNECT_AUTO_DISCOVER_URL = "https://auth.proton/.well-known/openid-configuration";
+      #   OPENID_CONNECT_AUTO_DISCOVER_URL =
+      #     "https://auth.proton.hodon.internal"
+      #     + "/.well-known/openid-configuration";
       #   SCOPES = "openid profile email";
       # };
       "auth.ldap" =
         if ldap-enabled then
           let
-            base-dn = "dc=proton,dc=org";
+            base-dn = config.hodix.ldap.server.baseDn;
           in
           {
             ENABLED = true;
@@ -231,7 +231,7 @@ in
     };
     script =
       let
-        base-dn = "dc=proton,dc=org";
+        base-dn = config.hodix.ldap.server.baseDn;
         giteaBin = "${config.services.gitea.package}/bin/gitea";
         appIni = "${dataDir}/custom/conf/app.ini";
       in

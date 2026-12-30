@@ -44,7 +44,9 @@
   # import service uses full store paths, but git invokes gpg by name.
   # pass is the interactive password store.  After deploying, clone the store
   # manually:
-  #   git clone ssh://git@gitea.proton:2222/logan/logan-pass.git ~/.password-store
+  #   git clone \
+  #     ssh://git@gitea.proton.hodon.internal:2222/logan/logan-pass.git \
+  #     ~/.password-store
   environment.systemPackages = [
     pkgs.gnupg
     pkgs.pass
@@ -85,10 +87,10 @@
   };
 
   # Manually encrypted GPG secret subkey (signing-only).  Encrypt with:
-  #   rage -e -i secrets/agenix-master-key-3.age \
-  #     -o secrets/logan-gpg-signing-subkey.age /tmp/logan-signing-subkey.gpg
+  #   rage --encrypt --recipients-file secrets/master.pub \
+  #     --output secrets/issued/logan-gpg-signing-subkey.age \
+  #     /tmp/logan-signing-subkey.gpg
   age.secrets.logan-gpg-signing-subkey = {
-    rekeyFile = ../secrets/logan-gpg-signing-subkey.age;
     mode = "0600";
     owner = "logan";
   };

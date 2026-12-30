@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+##
+# Capture the SSH host key an installed host already runs into the place hodix
+# keeps generated host keys.  `agenix generate` mints a new key for any host
+# whose encrypted private half is missing, and the host would then answer SSH
+# with a key the repository no longer knows.  Run this before `agenix generate`
+# for every host that is already installed.
+#
+# Run it from the checkout of the flake that declares the host.  The key paths
+# and the master recipient come from the host's own agenix-rekey options.
+#
+# The host is reached at <host>.<domain> unless an address is given.  Before
+# the hodon's DNS is live the host answers under its old name, so pass that.
+##
+
+set -euo pipefail
+
+host="${1:-}"
+address="${2:-}"
+if [[ -z "$host" ]]; then
+  echo "Usage: $0 <host> [address]" >&2
+  exit 1
+fi
+if ! flake_src="$(nix flake metadata --json | jq --raw-output '.path')"; then
+  echo "error: $PWD is not a flake checkout." >&2
+  exit 1
+fi
+host_attr=""
+for configurations in nixosConfigurations darwinConfigurations; do
+  if [[ "$(nix eval ".#$configurations" --apply "s: s ? \"$host\"")" == true ]]
+  then
+    host_attr=".#$configurations.\"$host\""
+    break
+  fi
+done
+if [[ -z "$host_attr" ]]; then
+  echo "error: this flake declares no host named '$host'." >&2
+  exit 1
+fi
+# hodix points the host key secret at the flake's own secrets directory.  The
+# path is inside the flake's store copy, so strip that to reach the checkout.
+# toString keeps the path out of the store.  A bare path is copied there on
+# coercion, which fails while the file does not exist yet.
+secret="$host_attr.config.age.secrets.\"$host-ssh-host-key\""
+rekey_file="$(nix eval --raw "$secret.rekeyFile" --apply toString)"
+if [[ "$rekey_file" != "$flake_src/"* ]]; then
+  echo "error: $host keeps its host key in $rekey_file, not in this flake." >&2
+  exit 1
+fi
+host_key_age="${rekey_file#"$flake_src/"}"
+host_pub="${host_key_age%.age}.pub"
+# Encrypting to the master key needs only its public half.  Without it the
+# master identity would have to be decrypted first, prompting for the
+# passphrase.
+master_pubkey="$(
+  nix eval --json "$host_attr.config.age.rekey.masterIdentities" \
+    | jq --raw-output \
+      '[.[].pubkey | select(. != null)] | first // empty | rtrimstr("\n")'
+)"
+if [[ -z "$master_pubkey" ]]; then
+  echo "error: no master identity of $host declares a pubkey." >&2
+  exit 1
+fi
+if [[ -z "$address" ]]; then
+  # The hodon output refuses to evaluate while a host key is missing, which is
+  # exactly when this runs, so the domain comes from the host instead.
+  domain="$(nix eval --raw "$host_attr.config.hodon.domain")"
+  address="$host.$domain"
+fi
+# The key is read outside of the repository so it never exists unencrypted in
+# the working tree, where it could be committed or swept into the Nix store by
+# a flake evaluation.
+key_dir="$(mktemp --directory)"
+trap 'rm --recursive --force "$key_dir"' EXIT
+# ssh-keygen refuses a private key file other users can read, and a redirect
+# creates the file with the default mode.
+install --mode 600 /dev/null "$key_dir/host-key"
+# The deploy identity signs in as root on a host it has reached.  A host it has
+# not reached yet takes the invoking user with sudo, which may prompt.
+# -o sets a client option.
+if ! ssh -o BatchMode=yes -o ConnectTimeout=10 "root@$address" \
+    cat /etc/ssh/ssh_host_ed25519_key > "$key_dir/host-key" 2>/dev/null; then
+  # -t forces a terminal so sudo can prompt.
+  ssh -t "$address" sudo cat /etc/ssh/ssh_host_ed25519_key \
+    | tr --delete '\r' > "$key_dir/host-key"
+fi
+# -y prints the public half of the private key.
+# -f indicates the path of the private key.
+ssh-keygen -y -f "$key_dir/host-key" > "$key_dir/host-key.pub"
+if [[ -f "$host_pub" ]]; then
+  committed="$(cut --delimiter=' ' --fields=1,2 "$host_pub")"
+  captured="$(cut --delimiter=' ' --fields=1,2 "$key_dir/host-key.pub")"
+  if [[ "$committed" != "$captured" ]]; then
+    echo "error: $host answers with a key other than the one in $host_pub." >&2
+    echo "error: Remove that file first if the host's key is the right one." >&2
+    exit 1
+  fi
+else
+  mkdir --parents "$(dirname "$host_pub")"
+  cp "$key_dir/host-key.pub" "$host_pub"
+fi
+# rage refuses to overwrite an existing output file.
+rm --force "$host_key_age"
+rage \
+  --encrypt \
+  --recipient "$master_pubkey" \
+  --output "$host_key_age" \
+  "$key_dir/host-key"
+# Nix flakes only see tracked files, so these must be added before any
+# evaluation can use them.
+git add "$host_pub" "$host_key_age"
+cat <<EOM
+
+Host key for '$host' is captured into $(dirname "$host_key_age")/.  Once every
+installed host is captured, run:
+
+  agenix generate --add-to-git
+  agenix rekey --add-to-git
+EOM

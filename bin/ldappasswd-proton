@@ -16,10 +16,10 @@
 # -S: Prompt for the new password.
 echo 'Warning: The "Enter LDAP Password" prompt means put in the bind DN password!'
 ldappasswd \
-  -H ldaps://ldap.proton \
+  -H ldaps://ldap.proton.hodon.internal \
   -x \
-  -D "uid=$USER,ou=users,dc=proton,dc=org" \
+  -D "uid=$USER,ou=users,dc=proton,dc=hodon,dc=internal" \
   -W \
   -A \
   -S \
-  "uid=$1,ou=users,dc=proton,dc=org"
+  "uid=$1,ou=users,dc=proton,dc=hodon,dc=internal"

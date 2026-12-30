@@ -13,7 +13,6 @@
   {
     age.secrets."${host-id}-wireguard-client" = {
       generator.script = "wireguard-priv";
-      rekeyFile = ../../secrets/${host-id}-wireguard-client.age;
     };
     systemd.network.netdevs."50-wg0" = {
       # Options are not entirely evaluated after all configurations have been

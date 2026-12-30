@@ -17,21 +17,17 @@
   services.https.fqdns."alertmanager.${facts.network.domain}" = {
     internalPort = config.services.prometheus.alertmanager.port;
   };
-  auth.ldap.users."${host-id}-alertmanager-service" = {
-    fullName = "${host-id}-alertmanager-service";
-    description = "AlertManager service account on ${
-      host-id
-    }.  Primarily for posting alerts.";
-    group = "root";
-  };
+  auth.ldap.users."${host-id}-alertmanager-service" = { };
   # Alertmanager posts to Matrix via matrix-alertmanager, so its LDAP identity
   # must be a member of matrix-users for the Matrix server to allow it.
+  # hodix takes no service account as a group member yet, so the membership is
+  # declared here and merged on the server host.  It moves to hodon.groups when
+  # https://github.com/LoganBarnett/hodix/issues/10 lands.
   auth.ldap.groups."matrix-users".members = [
     "${host-id}-alertmanager-service"
   ];
   age.secrets.matrix-alertmanager-secret = {
     generator.script = "base64";
-    rekeyFile = ../secrets/matrix-alertmanager-secret.age;
   };
   # Shared with darwin-configs/ollama.nix -- that host generates the value;
   # this host needs to read it to authenticate with the webhook endpoint.

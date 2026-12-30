@@ -38,8 +38,11 @@ let
         # refuse them.  The exporter speaks UDP only, so it is the first thing
         # to break when another socket shares dnsmasq's port.
         dnsmasq = {
-          dnsmasqListenAddress =
-            "localhost:${toString config.services.dnsmasq.settings.port}";
+          dnsmasqListenAddress = "localhost:${
+            toString (
+              lib.head (lib.toList config.services.dnsmasq.settings.port)
+            )
+          }";
         };
         # The blackbox exporter is too simplistic for multi-tenant HTTPS services.
         # It does only one check.  So we leave it out and favor Gatus instead.  It

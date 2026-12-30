@@ -20,6 +20,7 @@
 }:
 let
   service-user-prefix = host-id;
+  base-dn = config.hodix.ldap.server.baseDn;
   # Dashboard definitions live in facts so both this host and the kiosk host
   # can hash them independently for restart triggers.
   dashboards = facts.network.monitoring.grafanaDashboards {
@@ -34,11 +35,7 @@ in
   services.https.fqdns."grafana.${facts.network.domain}" = {
     internalPort = config.services.grafana.settings.server.http_port;
   };
-  auth.ldap.users."${service-user-prefix}-grafana-service" = {
-    fullName = "${service-user-prefix}-grafana-service";
-    description = "Grafana service account on ${service-user-prefix}.";
-    group = "grafana";
-  };
+  auth.ldap.users."${service-user-prefix}-grafana-service".group = "grafana";
   auth.ldap.groups."grafana-admins" = {
     description = "People who can administer Grafana.";
   };
@@ -126,21 +123,21 @@ in
                   ssl_skip_verify = false;
                   # This might not be needed, since it should probably use the
                   # system trust.
-                  root_ca_cert = ../secrets/proton-ca.crt;
+                  root_ca_cert = config.hodix.tls.rootCertificateFile;
                   bind_dn = "uid=${
                     service-user-prefix
-                  }-grafana-service,ou=users,dc=proton,dc=org";
+                  }-grafana-service,ou=users,${base-dn}";
                   bind_password =
                     "$__file{/run/credentials/grafana.service/ldap-password}";
                   timeout = 10;
                   search_filter = "(uid=%s)";
-                  search_base_dns = [ "dc=proton,dc=org" ];
+                  search_base_dns = [ base-dn ];
                   # Deliberately left out to disable.
                   # group_search_filter = "";
                   # Deliberately left out to disable.
                   # group_search_filter_user_attribute = "";
                   group_search_filter_base_dns = [
-                    "ou=groups,dc=proton,dc=org"
+                    "ou=groups,${base-dn}"
                   ];
                   attributes = {
                     email = "mail";
@@ -149,13 +146,12 @@ in
                   };
                   group_mappings = [
                     {
-                      group_dn = "cn=grafana-admins,ou=groups,dc=proton,dc=org";
+                      group_dn = "cn=grafana-admins,ou=groups,${base-dn}";
                       org_role = "Admin";
                       grafana_admin = true;
                     }
                     {
-                      group_dn =
-                        "cn=grafana-viewers,ou=groups,dc=proton,dc=org";
+                      group_dn = "cn=grafana-viewers,ou=groups,${base-dn}";
                       org_role = "Viewer";
                     }
                   ];

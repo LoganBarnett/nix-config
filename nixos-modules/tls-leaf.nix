@@ -1,7 +1,7 @@
 ################################################################################
-# Linux access control for internal-CA TLS leaf keys: the tls-leaf group lets
-# unprivileged consumers such as nginx read the generated private keys.  The
-# certificates themselves come from agnostic-modules/tls-leaf.nix.
+# Linux access control for TLS leaf keys: the tls-leaf group lets unprivileged
+# consumers such as nginx read the generated private keys.  The certificates
+# themselves are hodix's, named by agnostic-modules/tls-leaf.nix.
 ################################################################################
 {
   config,

@@ -5,14 +5,14 @@
 set -euo pipefail
 
 debug_level='-1'
-host='ldap.proton'
+host='ldap.proton.hodon.internal'
 port='636'
-base_dn='dc=proton,dc=org'
+base_dn='dc=proton,dc=hodon,dc=internal'
 # For the uninitiated to LDAP, this is effectively a username to log in as, but
 # it uses LDAP itself to query the object that grants the permissions needed.
 # TODO: Create an alert service account for this purpose and use that.
-# bind_dn='cn=admin,dc=proton,dc=org'
-bind_dn="uid=$1,ou=users,dc=proton,dc=org"
+# bind_dn='cn=admin,dc=proton,dc=hodon,dc=internal'
+bind_dn="uid=$1,ou=users,dc=proton,dc=hodon,dc=internal"
 # bind_dn='admin@proton.org'
 user_to_find="$2"
 

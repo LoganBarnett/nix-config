@@ -34,7 +34,6 @@ in
       generator.script = "long-passphrase";
       inherit group;
       mode = "0440";
-      rekeyFile = ../secrets/${kioskUser}-password.age;
     };
     age.secrets.kiosk-long-passphrase-hashed = {
       generator = {
@@ -44,7 +43,6 @@ in
         ];
       };
       inherit group;
-      rekeyFile = ../secrets/${kioskUser}-hashed-password.age;
       mode = "0440";
     };
     users.users.${kioskUser} = {

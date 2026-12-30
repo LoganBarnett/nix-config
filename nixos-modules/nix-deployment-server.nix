@@ -61,7 +61,8 @@ in
 
     repositoryUrl = mkOption {
       type = types.str;
-      example = "git+ssh://git@gitea.proton:2222/logan/dotfiles.git";
+      example =
+        "git+ssh://git@gitea.proton.hodon.internal:2222/logan/dotfiles.git";
       description = ''
         Git URL of the dotfiles repository to watch.
       '';

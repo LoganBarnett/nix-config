@@ -16,6 +16,13 @@ let
     pkgs.callPackage ../derivations/git-outstanding-repos.nix
       { };
   git-tidy = pkgs.callPackage ../derivations/git-tidy/default.nix { };
+  host-key-capture =
+    pkgs.callPackage ../derivations/host-key-capture/default.nix
+      {
+        # The system's Nix, so the script does not pull a second implementation
+        # onto its PATH.
+        nix = config.nix.package;
+      };
   host-wait = pkgs.callPackage ../derivations/host-wait.nix { };
   image-create = pkgs.callPackage ../derivations/image-create.nix { };
   nix-direnv-add-envrc =
@@ -81,6 +88,8 @@ in
     # including squash and rebase merges that leave no ancestry link.  Clean
     # worktrees of those branches are removed as well.
     git-tidy
+    # Capture the SSH host key of an installed host into the secrets store.
+    host-key-capture
     # Poll a host with ping until it responds.
     host-wait
     # Build a Raspberry Pi disk image for a named host.

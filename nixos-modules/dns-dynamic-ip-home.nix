@@ -21,12 +21,10 @@ in
     porkbun-api-key = {
       group = user;
       mode = "0440";
-      rekeyFile = ../secrets/porkbun-api-key.age;
     };
     porkbun-api-secret = {
       group = user;
       mode = "0440";
-      rekeyFile = ../secrets/porkbun-api-secret.age;
     };
   };
   systemd.timers.dns-dynamic-ip-home = {

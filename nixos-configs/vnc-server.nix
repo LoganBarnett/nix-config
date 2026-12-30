@@ -9,7 +9,6 @@
     generator.script = "long-passphrase";
     mode = "0600";
     owner = "logan";
-    rekeyFile = ../secrets/${host-id}-vnc-password.age;
   };
   environment.etc."X11/xinit/Xsession" = {
     mode = "0755";
@@ -24,7 +23,7 @@
     # But don't use :1 on a desktop where you expect an X session to already be
     # active.
     displays."2" = {
-      user = "logan";          # change to your user
+      user = "logan"; # change to your user
       geometry = "1920x1080";
       depth = 24;
       # securityTypes = [ "TLSVnc" ];  # enforce TLS encryption

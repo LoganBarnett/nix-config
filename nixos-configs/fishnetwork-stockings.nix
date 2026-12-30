@@ -39,7 +39,6 @@ in
 {
   age.secrets.fishnetwork-stockings-5g-password = {
     shared = true;
-    rekeyFile = ../secrets/fishnetwork-stockings-5g-password.age;
   };
   age.secrets.fishnetwork-stockings-5g-password-environment-variable = {
     generator = {

@@ -20,12 +20,10 @@
   imports = [
     ../nixos-configs/audio.nix
     ../nixos-configs/chrony.nix
-    ../nixos-configs/deploy-identity-target.nix
     # Must accompany chrony.nix: it reads the RTC before chronyd can trim it.
     ../nixos-configs/rtc-battery-textfile.nix
     ../nixos-configs/journalctl-iso8601.nix
     {
-      networking.domain = facts.network.domain;
       networking.hostName = host-id;
       # Override DHCP - we know who we are.  Not actually used, but if we start
       # using NetworkManager, we'll want this.
@@ -49,22 +47,12 @@
       system.stateVersion = "23.11";
       documentation.enable = lib.mkForce false;
     }
-    # {
-    #   age.rekey = {
-    #     # TODO: This is the host key, and we should call it that instead of the
-    #     # pub key.  The .pub is the pub key, but we also have a private key and
-    #     # having that called the pub-key doesn't make sense.  Make sure to
-    #     # capture other references, and rename what's already on disk.
-    #     hostPubkey = ../secrets/${host-id}-pub-key.pub;
-    #   };
-    # }
     flake-inputs.dns-smart-block.nixosModules.default
     flake-inputs.garage-queue.nixosModules.server
     flake-inputs.garage-queue.nixosModules.worker
     flake-inputs.home-manager.nixosModules.home-manager
     flake-inputs.hyuqueue.nixosModules.default
     flake-inputs.loku.nixosModules.default
-    flake-inputs.nix-hapi.nixosModules.default
     flake-inputs.openhab-flake.nixosModules.default
     flake-inputs.org-wiki.nixosModules.web
     flake-inputs.proc-siding.nixosModules.default
@@ -78,7 +66,7 @@
     ../nixos-modules/ivatar.nix
     ../nixos-modules/kodi-standalone.nix
     ../nixos-modules/ldap-auth.nix
-    ../nixos-modules/ldap-server.nix
+    ../nixos-configs/legacy-domain-shim.nix
     ../nixos-modules/lib-custom.nix
     ../nixos-modules/nested-submodule-config-proof.nix
     ../nixos-configs/networking-static.nix
@@ -103,9 +91,6 @@
     # Substitute from the LAN caches on silicon.
     ../agnostic-configs/nix-cache-consume.nix
     ../agnostic-modules/mcp-grafana.nix
-    # TODO: Remove this and only include it on hosts that need it.  Also make it
-    # use the domain.
-    ../nixos-configs/tls-leaf-proton.nix
     # A server should never sleep/suspend unless we have a really good reason.
     ../nixos-configs/narcolepsy.nix
     ../nixos-configs/prometheus-client.nix
@@ -120,7 +105,6 @@
     ../nixos-configs/nix-store-optimize.nix
     ../nixos-configs/restic-shim.nix
     ../nixos-configs/sshd.nix
-    ../nixos-configs/tls-trust.nix
     ../nixos-modules/unfree-predicates.nix
     ../nixos-configs/user-can-admin.nix
     ../nixos-modules/user-lockout-schedule.nix

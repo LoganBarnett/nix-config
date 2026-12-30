@@ -97,9 +97,15 @@ else
 fi
 echo ""
 
-# Test 6: Local DNS (gitea.proton)
-echo "[6/7] Testing local DNS: https://gitea.proton"
-RESULT=$(timeout $TIMEOUT curl -s -o /dev/null -w "%{http_code}" https://gitea.proton 2>&1 || echo "TIMEOUT")
+# Test 6: Local DNS (gitea.proton.hodon.internal)
+echo "[6/7] Testing local DNS: https://gitea.proton.hodon.internal"
+RESULT=$(
+  timeout "$TIMEOUT" curl \
+    --silent \
+    --output /dev/null \
+    --write-out "%{http_code}" \
+    https://gitea.proton.hodon.internal 2>&1 || echo "TIMEOUT"
+)
 if [ "$RESULT" = "200" ]; then
   echo "✓ Local DNS working (HTTP 200)"
 elif [ "$RESULT" = "TIMEOUT" ]; then
@@ -215,12 +221,22 @@ fi
 fi  # end: STASH_HOST configured
 echo ""
 
-# Test 8: SSH to gitea.proton
-echo "[8/7] Testing SSH: git@gitea.proton:2222"
-if timeout $TIMEOUT ssh -o ConnectTimeout=$TIMEOUT -o StrictHostKeyChecking=no -p 2222 git@gitea.proton 2>&1 | grep -q "Hi there"; then
+# Test 8: SSH to gitea.proton.hodon.internal
+echo "[8/7] Testing SSH: git@gitea.proton.hodon.internal:2222"
+# ssh has no long options.
+#   -o sets a client option.
+#   -p is the port.
+ssh_gitea() {
+  timeout "$TIMEOUT" ssh \
+    -o ConnectTimeout="$TIMEOUT" \
+    -o StrictHostKeyChecking=no \
+    -p 2222 \
+    git@gitea.proton.hodon.internal 2>&1
+}
+if ssh_gitea | grep --quiet "Hi there"; then
   echo "✓ SSH connection successful"
 else
-  SSH_RESULT=$(timeout $TIMEOUT ssh -o ConnectTimeout=$TIMEOUT -o StrictHostKeyChecking=no -p 2222 git@gitea.proton 2>&1 || echo "TIMEOUT")
+  SSH_RESULT=$(ssh_gitea || echo "TIMEOUT")
   if [[ "$SSH_RESULT" =~ "TIMEOUT" ]]; then
     echo "✗ SSH connection timed out"
     OVERALL_FAIL=1

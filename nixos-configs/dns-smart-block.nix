@@ -34,7 +34,7 @@
   services.dns-smart-block = {
     enable = true;
 
-    # Exclude internal .proton hostnames from LLM classification.  These are
+    # Exclude the hodon's own names from LLM classification.  These are
     # private infrastructure names that are never gaming or streaming sites, and
     # excluding them prevents the classifier from wasting LLM calls on them
     # while still recording every resolution in the event log.
@@ -62,9 +62,16 @@
       };
     };
 
-    # Watch Blocky DNS logs for domains to classify.  Source is set by
-    # the blocky integration default below; no override needed here.
-    logProcessor.enable = true;
+    # Watch blocky's log for domains to classify.  The blocky integration
+    # below is off, so its defaults for reading that log are restated here.
+    logProcessor = {
+      enable = true;
+      logSource = "cmd:journalctl --follow --unit=blocky.service";
+      domainPattern =
+        ''question_name=(\w(?:[\w-]*\w)?(?:\.\w(?:[\w-]*\w)?)+)\.'';
+      lineFilter = "response_type=RESOLVED";
+      ipPattern = ''answer=(?:A|AAAA) \(([0-9a-fA-F:.]+)\)'';
+    };
 
     # Serve blocklists via HTTP API. Bind to all interfaces to allow
     # Prometheus scraping from other hosts.
@@ -137,13 +144,10 @@
       }
     ];
 
-    # Blocky DNS integration. Automatically map locally enabled classifiers to
-    # Blocky blacklist groups.
-    integrations.blocky = {
-      enable = true;
-      blocklistUrl = "http://localhost:3000";
-      autoMapAllBlocklists = true;
-    };
+    # The integration writes blocky's deprecated blackLists key, and blocky's
+    # migration of that key discards denylists.  The classifier lists are named
+    # in hodon.services.dns.blocking.lists instead.
+    integrations.blocky.enable = false;
   };
 
   # Register a tank volume so the DNS Smart Block database is exported before

@@ -1,11 +1,11 @@
 ################################################################################
 # Periodically pull GitHub into the gitea copies of the same repositories.
 #
-# gitea.proton is where unpublished work lands first, so it is allowed to run
-# ahead of GitHub.  This job only ever moves gitea forward: fast-forwards when
-# gitea is behind, rebases gitea-only commits onto GitHub when both sides moved,
-# and fails loudly when that rebase conflicts.  The existing systemd_unit_down
-# alert pages on the failed unit; nothing else is needed for notification.
+# Gitea is where unpublished work lands first, so it is allowed to run ahead of
+# GitHub.  This job only ever moves gitea forward: fast-forwards when gitea is
+# behind, rebases gitea-only commits onto GitHub when both sides moved, and
+# fails loudly when that rebase conflicts.  The existing systemd_unit_down alert
+# pages on the failed unit; nothing else is needed for notification.
 #
 # A rebase rewrites the gitea-only commits, so a clone tracking gitea needs a
 # `git pull --rebase` afterwards and the private flake lock needs its usual
@@ -13,6 +13,7 @@
 ################################################################################
 {
   config,
+  facts,
   lib,
   pkgs,
   ...
@@ -50,7 +51,7 @@ in
 
     giteaUrlBase = mkOption {
       type = types.str;
-      default = "ssh://git@gitea.proton:2222/logan";
+      default = "ssh://git@gitea.${facts.network.domain}:2222/logan";
       description = ''
         Prefix for gitea repository URLs, including the owner.  SSH is the only
         transport whose identity can be scoped to this unit.
@@ -123,8 +124,8 @@ in
   config = mkIf cfg.enable {
     systemd.services.gitea-github-sync = {
       description = "Pull GitHub into the gitea mirrors";
-      # Resolves and reaches gitea.proton and github.com at runtime, so gate on
-      # DNS and the network rather than racing a resolver restart.
+      # Resolves and reaches Gitea and github.com at runtime, so gate on DNS and
+      # the network rather than racing a resolver restart.
       after = [
         "gitea.service"
         "network-online.target"

@@ -12,10 +12,8 @@
   ...
 }:
 {
-  tls.tls-leafs."mosquitto.${facts.network.domain}" = {
-    fqdn = "mosquitto.${facts.network.domain}";
-    ca = config.age.secrets.proton-ca;
-  };
+  tls.tls-leafs."mosquitto.${facts.network.domain}".fqdn =
+    "mosquitto.${facts.network.domain}";
   # systemd.services.mosquitto.serviceConfig = {
   #   LoadCredential = [
   #     "mosquitto-password-file:${
@@ -28,7 +26,8 @@
   ];
   services.mosquitto =
     let
-      password-file = "/run/credentials/mosquitto.service/mosquitto-password-file";
+      password-file =
+        "/run/credentials/mosquitto.service/mosquitto-password-file";
     in
     {
       enable = true;
@@ -39,7 +38,8 @@
           };
           users = {
             home-assistant = {
-              passwordFile = config.age.secrets.mosquitto-home-assistant-password.path;
+              passwordFile =
+                config.age.secrets.mosquitto-home-assistant-password.path;
             };
             tasmota-master-bedroom-led-strip = {
               passwordFile =

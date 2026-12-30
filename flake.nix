@@ -94,10 +94,12 @@
       inputs.agenix.follows = "agenix";
       inputs.agenix-rekey.follows = "agenix-rekey";
       inputs.agenix-rekey-generators.follows = "agenix-rekey-generators";
+      inputs.disko.follows = "disko";
       inputs.nix-darwin.follows = "nix-darwin";
       inputs.nix-hapi.follows = "nix-hapi";
       inputs.nix-hapi-provider-ldap.follows = "nix-hapi-provider-ldap";
       inputs.nixfmt-strict-width.follows = "nixfmt-strict-width";
+      inputs.nixos-anywhere.follows = "nixos-anywhere";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -253,7 +255,7 @@
     };
     sytter = {
       url = "github:LoganBarnett/sytter";
-      # url = "git+ssh://git@gitea.proton:2222/logan/sytter";
+      # url = "git+ssh://git@gitea.proton.hodon.internal:2222/logan/sytter";
     };
   };
 
@@ -268,6 +270,15 @@
     }:
     let
       facts = import ./nixos-modules/facts.nix;
+      # The hodon.  hodix reads the facts through it, and every host imports
+      # what it derives.
+      proton = flake-inputs.hodix.lib.mkHodon {
+        inherit self;
+        modules = [
+          ./agnostic-configs/hodon.nix
+          flake-inputs.hodix.agnosticProfiles.hostname-convention-periodic-table
+        ];
+      };
       nodes =
         self.containerGuestHosts
         // self.nixosConfigurations
@@ -312,6 +323,7 @@
             disko-proper = flake-inputs.disko;
             lib-custom = import ./lib.nix;
           }
+          // flake-inputs.hodix.lib.specialArgs
           # nixos-raspberrypi modules now expect the flake ref via specialArgs
           # (since cdda49f).  Pass it through when available so RPi hosts work.
           //
@@ -321,6 +333,9 @@
                 inherit (flake-inputs) nixos-raspberrypi;
               };
           modules = [
+            flake-inputs.hodix.nixosModules.default
+            flake-inputs.hodix.nixosFacts.default
+            (proton.forHost host-id)
             flake-inputs.home-manager.nixosModules.home-manager
             flake-inputs.nix-option-search.nixosModules.default
             flake-inputs.nix-remote-builder-doctor.nixosModules.default
@@ -362,8 +377,12 @@
               ;
             lib-custom = import ./lib.nix;
             disko-proper = flake-inputs.disko;
-          };
+          }
+          // flake-inputs.hodix.lib.specialArgs;
           modules = [
+            flake-inputs.hodix.darwinModules.default
+            flake-inputs.hodix.darwinFacts.default
+            (proton.forHost host-id)
             flake-inputs.home-manager.darwinModules.home-manager
             # flake-inputs.nix-option-search.darwinModules.default
             flake-inputs.nix-remote-builder-doctor.darwinModules.default
@@ -510,6 +529,8 @@
         };
       };
       containerGuestHosts = { };
+      # The hodon as hodix sees it.  proton-deploy reads the domain from it.
+      hodon = proton.hodon;
       packages.aarch64-darwin.nucleus =
         self.nixosConfigurations.nucleus.config.system.build.isoImage;
 

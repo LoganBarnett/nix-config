@@ -4,6 +4,7 @@ let
   username = "logan";
 in
 {
+  facts,
   flake-inputs,
   lib,
   system,
@@ -55,7 +56,7 @@ in
   # won't need it.
   ids.gids.nixbld = 350;
   services.mcp.grafana.instances.proton = {
-    url = "https://grafana.proton";
+    url = "https://grafana.${facts.network.domain}";
     rekeyFile = ../secrets/issued/grafana-proton-${host-id}-mcp-token.age;
   };
   imports = [
@@ -94,13 +95,13 @@ in
     ../darwin-configs/hyuqueue.nix
     ../darwin-configs/stats.nix
     ../darwin-configs/sytter.nix
-    ../nixos-configs/tls-trust.nix
     ../nixos-configs/user-can-admin.nix
     ../nixos-configs/user-can-develop.nix
     ../darwin.nix
     ../users/logan-personal.nix
     ../headed-host.nix
-    # Turn this on if I can't use rpi-build.proton for some reason.
+    # Turn this on if I can't use rpi-build.proton.hodon.internal for some
+    # reason.
     # ../darwin-linux-builder-module.nix
     (
       { facts, ... }:

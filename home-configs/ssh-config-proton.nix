@@ -9,7 +9,7 @@
         # on.
         ForwardAgent = true;
         # Prevent SSH from appending work canonical domains (e.g.
-        # dc1.corp.pvt) to .proton hostnames, which causes stalls when the
+        # dc1.corp.pvt) to the hodon's hostnames, which causes stalls when the
         # canonical lookup times out instead of returning NXDOMAIN.
         CanonicalizeHostname = "no";
         # Unset the LC_CTYPE value to avoid this error, which can confuse

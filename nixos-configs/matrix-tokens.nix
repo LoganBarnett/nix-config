@@ -21,13 +21,11 @@
       script = "hex";
       settings.length = 32;
     };
-    rekeyFile = ../secrets/mautrix-signal-bridge-appservice-token.age;
   };
   age.secrets.mautrix-signal-bridge-homeserver-token = {
     generator = {
       script = "hex";
       settings.length = 32;
     };
-    rekeyFile = ../secrets/mautrix-signal-bridge-homeserver-token.age;
   };
 }

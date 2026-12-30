@@ -9,7 +9,10 @@
 {
   network = rec {
     # I have a naming theme of periodic elements and particles.
-    domain = "proton";
+    hodon-name = "proton";
+    # Every hodon is under hodon.internal.  hodix derives the same value from
+    # hodon-name, and agnostic-configs/hodon.nix hands it the name.
+    domain = "${hodon-name}.hodon.internal";
     # The host-id of the machine that serves DNS for the home network.  Used
     # by pkgs.lib.custom.networkDnsIp to derive the server's full IP address.
     dns-host = "silicon";
@@ -203,6 +206,7 @@
       bromine = {
         controlledHost = true;
         ipv4 = 3;
+        macAddresses = [ "2c:cf:67:51:0b:49" ];
         system = "aarch64-linux";
       };
       cassandra-macbook = {
@@ -212,7 +216,7 @@
           "92:8b:79:8a:9e:c4"
           "bc:d0:74:23:21:1f"
         ];
-        ipv4 = 224;
+        ipv4 = 104;
       };
       cassandra-iphone = {
         blockProfiles = [ "adult" ];
@@ -224,6 +228,7 @@
       cobalt = {
         controlledHost = true;
         ipv4 = 11;
+        macAddresses = [ "88:a2:9e:1c:98:eb" ];
         system = "aarch64-linux";
       };
       copper = {
@@ -235,6 +240,7 @@
       gallium = {
         controlledHost = true;
         ipv4 = 4;
+        macAddresses = [ "d8:3a:dd:f5:af:bb" ];
         system = "aarch64-linux";
       };
       # germanium = {
@@ -309,8 +315,9 @@
       # the network can resolve and reach it, but the host module is split:
       # the generic stub is at ../hosts/M-CL64PK702X.nix and the HMH-specific
       # extension lives in nix-config-hmh-private
-      # (gitea.proton:logan/nix-config-hmh-private:hosts/M-CL64PK702X.nix),
-      # which extends this configuration via `extendModules`.
+      # (gitea.proton.hodon.internal:logan/nix-config-hmh-private:
+      # hosts/M-CL64PK702X.nix), which extends this configuration via
+      # `extendModules`.
       "M-CL64PK702X" = {
         controlledHost = true;
         blockProfiles = [ "adult" ];
@@ -346,7 +353,7 @@
       patrick-lappy = {
         blockProfiles = [ "adult" ];
         controlledHost = false;
-        ipv4 = 188;
+        ipv4 = 105;
         macAddresses = [ "14:ac:60:46:7d:af" ];
       };
       # rpi-installer = {
@@ -375,6 +382,7 @@
       rubidium = {
         controlledHost = true;
         ipv4 = 13;
+        macAddresses = [ "a8:20:66:36:1a:4c" ];
         system = "x86_64-linux";
       };
       scandium = {
@@ -388,6 +396,7 @@
       selenium = {
         controlledHost = true;
         ipv4 = 5;
+        macAddresses = [ "d8:3a:dd:f5:ae:a4" ];
         system = "aarch64-linux";
       };
       silicon = {
@@ -410,12 +419,14 @@
       krypton = {
         controlledHost = true;
         ipv4 = 12;
+        macAddresses = [ "ac:87:a3:00:21:47" ];
         system = "x86_64-linux";
       };
       titanium = {
         blockProfiles = [ "adult" ];
         controlledHost = true;
         ipv4 = 6;
+        macAddresses = [ "04:7c:16:db:40:d5" ];
         system = "x86_64-linux";
       };
 
@@ -470,10 +481,6 @@
         mac = "76:3c:6c:a6:57:3c";
         ipv4 = 131;
       };
-      uih11 = {
-        mac = "28:cf:51:c9:1d:01";
-        ipv4 = 132;
-      };
       uih13 = {
         mac = "80:f3:ef:3b:b6:4d";
         ipv4 = 134;
@@ -502,17 +509,13 @@
         mac = "d8:bc:38:8c:fd:b2";
         ipv4 = 140;
       };
-      wyze-cam-of-some-kind = {
-        mac = "2c:aa:8e:99:58:47";
-        ipv4 = 175;
-      };
       nintendo-switch-a = {
         mac = "28:cf:51:c9:1d:01";
-        ipv4 = 242;
+        ipv4 = 132;
       };
       lwip0 = {
         mac = "20:f1:b2:26:b0:60";
-        ipv4 = 185;
+        ipv4 = 150;
       };
       # What is this?
       ESP_45248A = {
@@ -759,7 +762,8 @@
           "openhab-users"
         ];
         # redirectUris = [
-        #   "https://openhab.proton/outpost.goauthentik.io/callback"
+        #   "https://openhab.proton.hodon.internal"
+        #   + "/outpost.goauthentik.io/callback"
         # ];
       };
 

@@ -5,14 +5,14 @@
 set -euo pipefail
 
 debug_level='-1'
-host='ldap.proton'
+host='ldap.proton.hodon.internal'
 port='636'
-base_dn='dc=proton,dc=org'
+base_dn='dc=proton,dc=hodon,dc=internal'
 # For the uninitiated to LDAP, this is effectively a username to log in as, but
 # it uses LDAP itself to query the object that grants the permissions needed.
 # TODO: Create an alert service account for this purpose and use that.
-# bind_dn='cn=admin,dc=proton,dc=org'
-bind_dn='uid=logan,ou=users,dc=proton,dc=org'
+# bind_dn='cn=admin,dc=proton,dc=hodon,dc=internal'
+bind_dn='uid=logan,ou=users,dc=proton,dc=hodon,dc=internal'
 # bind_dn='admin@proton.org'
 user_to_find='logan'
 group_to_find='3d-printers'
@@ -21,6 +21,20 @@ if [[ "${bind_password:-}" == '' ]]; then
   echo 'Error: bind_password environment variable must be set for non-interactive use.'
   exit 1
 fi
+
+# ldapsearch has no long options.
+#   -H is the server URI.
+#   -D is the bind DN.
+#   -w is the bind password.
+#   -x selects simple authentication instead of SASL.
+#   -v is verbose.
+ldapsearch_opts=(
+  -H "ldaps://$host:$port"
+  -D "$bind_dn"
+  -w "$bind_password"
+  -x
+  -v
+)
 
 # Per https://serverfault.com/a/818746 we can't test s_client with -starttls,
 # but may have at one point.  Instead, use ldapsearch's -ZZ parameter to require
@@ -54,101 +68,74 @@ echo "Zeroth, check if the overlays are even loaded."
 #   '*'
 
 # exit
+# -b is the search base.
 ldapsearch \
-  -H "ldaps://$host:$port" \
+  "${ldapsearch_opts[@]}" \
   -b "" \
-  -D "$bind_dn" \
-  -w "$bind_password" \
-  -x \
-  -v \
   -s base \
   'objectClass=olcOverlayConfig' \
   '*'
 
+# -b is the search base.
 ldapsearch \
-  -H "ldaps://$host:$port" \
+  "${ldapsearch_opts[@]}" \
   -b 'cn=config' \
-  -D "$bind_dn" \
-  -w "$bind_password" \
-  -x \
-  -v \
   'objectClass=olcModuleList' \
   'olcModuleLoad' || true
 
+# -b is the search base.
 ldapsearch \
-  -H "ldaps://$host:$port" \
+  "${ldapsearch_opts[@]}" \
   -b 'cn=config' \
-  -D "$bind_dn" \
-  -w "$bind_password" \
-  -x \
-  -v \
   '*' || true
 # exit
 
 echo "First, find the group: '$group_to_find'"
+# -b is the search base.
 ldapsearch \
-  -H "ldaps://$host:$port" \
+  "${ldapsearch_opts[@]}" \
   -b "$base_dn" \
-  -D "$bind_dn" \
-  -w "$bind_password" \
-  -x \
-  -v \
   "cn=$group_to_find"
 
 echo "Next, find all members of the group: '$group_to_find'"
-
+# -b is the search base.
 ldapsearch \
-  -H "ldaps://$host:$port" \
+  "${ldapsearch_opts[@]}" \
   -b "$base_dn" \
-  -D "$bind_dn" \
-  -w "$bind_password" \
-  -x \
-  -v \
   "memberOf=cn=$group_to_find,ou=groups,$base_dn"
 
 echo "Next, see if we can find the user itself ($user_to_find)."
+# -b is the search base.
 ldapsearch \
-  -H "ldaps://$host:$port" \
+  "${ldapsearch_opts[@]}" \
   -b "$base_dn" \
-  -D "$bind_dn" \
-  -w "$bind_password" \
-  -x \
-  -v \
   "uid=$user_to_find"
 
 echo "Next, see if we can list a user's ($user_to_find) group membership."
 
+# -b is the search base.
 ldapsearch \
-  -H "ldaps://$host:$port" \
+  "${ldapsearch_opts[@]}" \
   -b "uid=$user_to_find,ou=users,$base_dn" \
-  -D "$bind_dn" \
-  -w "$bind_password" \
-  -x \
-  -v \
   memberOf
 
 echo "Finally, find a specific member ($user_to_find) in the group: '$group_to_find'"
 
+# -b is the search base.
 ldapsearch \
-  -H "ldaps://$host:$port" \
+  "${ldapsearch_opts[@]}" \
   -b "$base_dn" \
-  -D "$bind_dn" \
-  -w "$bind_password" \
-  -x \
-  -v \
   "(&(uid=$user_to_find)(memberOf=cn=$group_to_find,ou=groups,$base_dn))"
-  # "(&(uid=$user_to_find)(memberOf=cn=$group_to_find,ou=users,dc=proton,dc=org))"
-  # "(&(ou=$group_to_find)(memberof=uid=$user_to_find,ou=users,dc=proton,dc=org))"
+  # "(&(uid=$user_to_find)(memberOf=cn=$group_to_find,ou=users,$base_dn))"
+  # "(&(ou=$group_to_find)(memberof=uid=$user_to_find,ou=users,$base_dn))"
   # "(memberOf=cn=$group_to_find)"
-  # "(&(objectClass=inetOrgPerson)(uid=$user_to_find)(memberof=cn=$group_to_find,ou=groups,dc=proton.dc=org))"
+  # "(&(objectClass=inetOrgPerson)(uid=$user_to_find)
+  #    (memberof=cn=$group_to_find,ou=groups,$base_dn))"
 
 echo "Perform the membership search how OctoPrint's LDAP plugin handles it."
 
+# -b is the search base.
 ldapsearch \
-  -H "ldaps://$host:$port" \
+  "${ldapsearch_opts[@]}" \
   -b "ou=groups,$base_dn" \
-  -D "$bind_dn" \
-  -w "$bind_password" \
-  -x \
-  -v \
-  "(&(cn=3d-printers)(member=uid=logan,ou=users,dc=proton,dc=org))"
+  "(&(cn=3d-printers)(member=uid=logan,ou=users,$base_dn))"

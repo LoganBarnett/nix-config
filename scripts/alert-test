@@ -6,7 +6,7 @@
 # Other settings might be better matched to reality, so we can test things like
 # linking.
 # This might be better parameterized.
-prometheus_host='prometheus.proton'
+prometheus_host='prometheus.proton.hodon.internal'
 secret="$(cat /run/agenix/matrix-alertmanager-secret)"
 curl \
   --verbose \
@@ -46,6 +46,6 @@ curl \
     "summary": "This is a test alert",
     "description": "This alert was sent manually to test Matrix integration"
   },
-  "externalURL": "http://alertmanager.proton"
+  "externalURL": "http://alertmanager.proton.hodon.internal"
 }
 '

@@ -27,12 +27,14 @@ main_host='silicon'
 # full system configuration.  Let errors propagate (set -e) so misconfiguration
 # is visible instead of silently falling through to the wrong deploy path.
 deploy_type=$(nix eval --raw ".#hostSystems.\"${host}\"")
+# Every host answers under the hodon's domain.
+domain=$(nix eval --raw '.#hodon.domain')
 
 # When the target is the local machine, skip the SSH dance entirely.  Both
 # the source flake and the resulting closure are already where they need to
-# be; trying to ssh to ourselves through .proton would route through the VPN
-# unnecessarily (and fail outright when the VPN is down).  `hostname -s`
-# returns the nix-darwin / NixOS host-id on these machines.
+# be; trying to ssh to ourselves through the hodon's domain would route
+# through the VPN unnecessarily (and fail outright when the VPN is down).
+# `hostname -s` returns the nix-darwin / NixOS host-id on these machines.
 local_host=$(hostname -s)
 
 # "install" formats the host's disks from its disko config and installs the
@@ -46,7 +48,7 @@ if [ "$verb" = "install" ]; then
     echo "error: install applies to NixOS hosts only ($host is $deploy_type)" >&2
     exit 1
   fi
-  target_host="$USER@nucleus.proton"
+  target_host="$USER@nucleus.$domain"
   force=false
   noop=false
   passthrough=()
@@ -92,7 +94,7 @@ if [ "$verb" = "install" ]; then
   # that directory is reached through the locked nix-config input, so a key
   # provisioned but not yet pulled in by `nix flake update nix-config` shows up
   # as missing.
-  if [ -f "secrets/$host-host-key.age" ]; then
+  if [ -f "secrets/generated/$host-ssh-host-key.age" ]; then
     secrets_dir="$PWD/secrets"
   else
     secrets_dir="$(
@@ -100,8 +102,8 @@ if [ "$verb" = "install" ]; then
         | jq --raw-output '.inputs."nix-config".path // empty'
     )/secrets"
   fi
-  host_key_age="$secrets_dir/$host-host-key.age"
-  host_pub="$secrets_dir/$host-pub-key.pub"
+  host_key_age="$secrets_dir/generated/$host-ssh-host-key.age"
+  host_pub="$secrets_dir/generated/$host-ssh-host-key.pub"
   if [ ! -f "$host_key_age" ]; then
     echo "error: no pre-generated host key at $host_key_age." >&2
     echo "error: Run nix-host-new $host from the nix-config checkout, commit," >&2
@@ -127,23 +129,24 @@ if [ "$verb" = "install" ]; then
   # A host answering SSH with the committed key is already installed.  No
   # answer is the expected case for a new host, since $main_host has not learned
   # its name yet.  ssh-keyscan prints "<host> <type> <key>".
+  # ssh-keyscan has no long options.
+  #   -t is the key type.
+  #   -T is the timeout in seconds.
   scanned=$(
-    ssh-keyscan -t ed25519 -T 5 "$host.proton" 2>/dev/null \
+    ssh-keyscan -t ed25519 -T 5 "$host.$domain" 2>/dev/null \
       | cut --delimiter=' ' --fields=2,3 || true
   )
   if [ -n "$scanned" ] && [ "$scanned" = "$committed_pub" ]; then
     if [ "$force" != true ]; then
-      echo "error: $host.proton already answers SSH with its committed host" >&2
-      echo "error: key, so it is installed.  Pass --force to reinstall, which" >&2
-      echo "error: destroys its disks." >&2
+      echo "error: $host.$domain already answers SSH with its committed" >&2
+      echo "error: host key, so it is installed.  Pass --force to" >&2
+      echo "error: reinstall, which destroys its disks." >&2
       exit 1
     fi
     echo "warning: reinstalling $host over a live installation (--force)." >&2
   fi
 
-  master_identity="$secrets_dir/$(
-    nix eval --raw --file "$secrets_dir/master-identity.nix" identity
-  )"
+  master_identity="$secrets_dir/master.age"
   # Modes propagate into /mnt through nixos-anywhere's tar pipe, which runs as
   # root.  The directories must be 0755, the key 0600, and its .pub 0644.  sshd
   # never backfills a missing .pub.
@@ -211,12 +214,12 @@ if [ "$deploy_type" = "darwin" ]; then
     # (source trees are content-addressed, so no store-signing issues),
     # then run darwin-rebuild on the remote against the archived flake.
     # This reuses the host's existing sudo rule for darwin-rebuild.
-    echo "Archiving flake to $host.proton..." >&2
-    flake_path=$(nix flake archive --to "ssh-ng://${host}.proton" --json \
+    echo "Archiving flake to $host.$domain..." >&2
+    flake_path=$(nix flake archive --to "ssh-ng://${host}.$domain" --json \
       | jq -r '.path')
-    echo "Building and activating on $host.proton..." >&2
+    echo "Building and activating on $host.$domain..." >&2
     # shellcheck disable=SC2029
-    ssh "$host.proton" sudo darwin-rebuild switch \
+    ssh "$host.$domain" sudo darwin-rebuild switch \
       --flake "${flake_path}#${host}"
   fi
 else
@@ -237,14 +240,15 @@ else
     # yet, including one being bootstrapped onto the identity, fall back to the
     # invoking user with remote sudo, which prompts for a password on hosts that
     # require one.
-    if ssh -o BatchMode=yes -o ConnectTimeout=10 "root@$host.proton" true \
+    # -o sets a client option.
+    if ssh -o BatchMode=yes -o ConnectTimeout=10 "root@$host.$domain" true \
         2>/dev/null; then
-      echo "Deploying to $host.proton as root via the deploy identity..." >&2
-      target="root@$host.proton"
+      echo "Deploying to $host.$domain as root via the deploy identity..." >&2
+      target="root@$host.$domain"
       sudo_flags=()
     else
-      echo "Deploy identity not accepted by $host.proton; using remote sudo..." >&2
-      target="$host.proton"
+      echo "$host.$domain refused the deploy identity.  Using remote sudo." >&2
+      target="$host.$domain"
       sudo_flags=(--sudo)
     fi
     nixos-rebuild \

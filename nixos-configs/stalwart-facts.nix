@@ -45,16 +45,13 @@ let
     in
     "${localPart}@${facts.network.domain}";
 
-  # All `mail` LDAP values across all email-enabled users.  Used to
-  # auto-generate pass-through clauses in session.rcpt.rewrite -- every
-  # explicit address inside a catch-all'd domain must bypass the
-  # catch-all so it routes to its actual owner.
-  allMail = lib.lists.concatMap (
-    user:
-    lib.lists.optionals user.email.enable (
-      [ "${user.email.username}@${facts.network.domain}" ] ++ user.email.aliases
-    )
-  ) (lib.attrValues config.auth.ldap.users);
+  # Every `mail` LDAP value across every account.  Used to auto-generate
+  # pass-through clauses in session.rcpt.rewrite -- every explicit address
+  # inside a catch-all'd domain must bypass the catch-all so it routes to its
+  # actual owner.
+  allMail = lib.lists.concatMap (account: account.mail) (
+    lib.attrValues config.hodix.ldap.server.accounts
+  );
 
   protectedFor =
     domain: lib.lists.filter (a: lib.strings.hasSuffix "@${domain}" a) allMail;

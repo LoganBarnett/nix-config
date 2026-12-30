@@ -11,4 +11,11 @@
   # automatically.
   networking.useDHCP = true;
   networking.networkmanager.enable = false;
+  # useDHCP puts a DHCP client on every Ethernet port, cabled or not, and
+  # networkd-wait-online waits for each until it gives up.  One routable
+  # interface is online.
+  systemd.network.wait-online.anyInterface = true;
+  # WireGuard keeps its scripted units under networkd.  The NAT hooks and the
+  # per-peer units in wireguard/server-standard.nix exist only on that backend.
+  networking.wireguard.useNetworkd = false;
 }

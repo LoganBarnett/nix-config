@@ -261,7 +261,6 @@ in
       generator.script = "long-passphrase";
       group = cfg.systemGroup;
       mode = "0440";
-      rekeyFile = ../secrets/grafana-kiosk-passphrase.age;
     };
     age.secrets.grafana-kiosk-passphrase-hashed = {
       generator = {

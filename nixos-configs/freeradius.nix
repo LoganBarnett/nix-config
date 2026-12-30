@@ -37,9 +37,8 @@
 # there is no access point to authenticate against until the AP hardware is
 # installed.  Treat the raddb as a reviewed starting point, not a proven
 # config.  Two prerequisites before this even builds/imports cleanly:
-#   1. Run agenix generate for this host so the EAP leaf cert
-#      (../secrets/tls-radius.proton.crt) exists -- the raddb derivation
-#      reads it.
+#   1. Run agenix generate for this host so the EAP leaf cert exists -- the
+#      raddb derivation reads it.
 #   2. Load the radacct schema into the `radius` database once (the upstream
 #      schema ships in the raddb at mods-config/sql/main/postgresql/schema.sql).
 # Per-AP clients and per-user device limits live in freeradius-facts.nix.
@@ -55,7 +54,7 @@
 let
   domain = facts.network.domain;
   radius-fqdn = "radius.${domain}";
-  base-dn = "dc=proton,dc=org";
+  base-dn = config.hodix.ldap.server.baseDn;
 
   # The OS user the NixOS freeradius module runs radiusd as.  It must match the
   # PostgreSQL role below so accounting can use peer auth over the Unix socket
@@ -97,9 +96,9 @@ let
   # without depending on the upstream certs/ bootstrap script.
   #
   # NOTE: this evaluates only once the EAP leaf cert exists -- run agenix
-  # generate for this host (which produces ../secrets/tls-${radius-fqdn}.crt)
-  # before building.  And it is UNVALIDATED until landed with `radiusd -X`
-  # against a live authenticator -- there is no AP to test against yet.
+  # generate for this host before building.  And it is UNVALIDATED until landed
+  # with `radiusd -X` against a live authenticator -- there is no AP to test
+  # against yet.
   raddb = pkgs.runCommandLocal "freeradius-raddb" { } ''
     cp -a ${freeradius-pkg}/etc/raddb $out
     chmod -R u+w $out
@@ -128,31 +127,28 @@ let
     ln -sf ../mods-available/ldap $out/mods-enabled/ldap
     ln -sf ../mods-available/sql  $out/mods-enabled/sql
 
-    install -m 0644 ${../secrets/tls-${radius-fqdn}.crt} $out/certs/radius.crt
-    install -m 0644 ${../secrets/proton-ca.crt}          $out/certs/ca.pem
+    install --mode=0644 \
+      ${config.hodix.tls.certificates.${radius-fqdn}.certificateFile} \
+      $out/certs/radius.crt
+    install --mode=0644 ${config.hodix.tls.rootCertificateFile} \
+      $out/certs/ca.pem
     ${pkgs.openssl}/bin/openssl dhparam -out $out/certs/dh 2048 2>/dev/null
   '';
 in
 {
   networking.dnsAliases = [ "radius" ];
 
-  # EAP server certificate for the TTLS outer tunnel, tied to the internal CA.
-  # Clients are provisioned to trust the proton CA and pin this server identity
-  # (radius.proton), so a rogue server impersonating the SSID can't harvest
+  # EAP server certificate for the TTLS outer tunnel, signed by the hodon's
+  # root.  Clients are provisioned to trust the root and pin this server
+  # identity, so a rogue server impersonating the SSID can't harvest
   # inner-tunnel passwords.
-  tls.tls-leafs.${radius-fqdn} = {
-    fqdn = radius-fqdn;
-    ca = config.age.secrets.proton-ca;
-  };
+  tls.tls-leafs.${radius-fqdn}.fqdn = radius-fqdn;
 
-  # LDAP bind (service) account.  Declaring it here makes the ldap-auth module
-  # generate the bind passphrase secret and reconcile the directory entry.  See
-  # the AUTHENTICATION MODEL note above for why this account needs no
-  # userPassword write grant (contrast nixos-configs/authelia.nix).
-  auth.ldap.users."${host-id}-freeradius-service" = {
-    fullName = "${host-id}-freeradius-service";
-    description = "FreeRADIUS LDAP bind account on ${host-id}.";
-  };
+  # LDAP bind (service) account.  Declaring it here hands this host the bind
+  # passphrase hodix holds for the account.  See the AUTHENTICATION MODEL note
+  # above for why this account needs no userPassword write grant (contrast
+  # nixos-configs/authelia.nix).
+  auth.ldap.users."${host-id}-freeradius-service" = { };
 
   # One-line $INCLUDE snippet carrying the bind password, kept out of the store.
   age.secrets.${ldap-bind-include} = {

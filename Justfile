@@ -30,11 +30,11 @@ test:
 # and to the right.  Deliberately no pty here.
 
 # Stream an in-flight MakeMKV rip's progress, exiting when the rip completes.
-rip-watch host='silicon.proton' device='sr0':
+rip-watch host='silicon.proton.hodon.internal' device='sr0':
     {{keep-awake}} ssh {{host}} 'journalctl --unit=makemkv-rip@{{device}}.service --follow --lines=0 --output=cat & journal=$!; sudo systemctl start makemkv-rip@{{device}}.service & waiter=$!; wait -n; status=$?; kill $journal 2>/dev/null; sudo kill $waiter 2>/dev/null; exit $status'
 
 # Report a host's failed units without touching anything.
-failed host='silicon.proton':
+failed host='silicon.proton.hodon.internal':
     ssh {{host}} 'systemctl list-units --state=failed --no-pager; systemctl is-system-running || true'
 
 # Shake a host until its failed units come back, in dependency order.
@@ -67,7 +67,7 @@ failed host='silicon.proton':
 # a journal for.
 
 # Retry a host's failed units in dependency order until they come back.
-revive host='silicon.proton' passes='3':
+revive host='silicon.proton.hodon.internal' passes='3':
     {{keep-awake}} ssh {{host}} 'for pass in $(seq 1 {{passes}}); do \
         units=$(systemctl list-units --state=failed --plain --no-legend --no-pager \
                 | cut --delimiter=" " --fields=1 | tr "\n" " "); \
@@ -95,7 +95,8 @@ revive host='silicon.proton' passes='3':
 
 # Relaunch a host's Grafana kiosk browsers so they pick up dashboard changes.
 kiosk-restart host='bromine' user='kiosk':
-    ssh {{host}}.proton 'runtime=/run/user/$(id --user {{user}}); \
+    ssh {{host}}.proton.hodon.internal \
+      'runtime=/run/user/$(id --user {{user}}); \
       sudo --user={{user}} XDG_RUNTIME_DIR=$runtime \
         systemctl --user restart "grafana-kiosk-*.service" \
       && sudo --user={{user}} XDG_RUNTIME_DIR=$runtime \

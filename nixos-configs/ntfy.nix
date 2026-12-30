@@ -36,7 +36,6 @@
   facts,
   flake-inputs,
   pkgs,
-  system,
   ...
 }:
 let
@@ -70,23 +69,14 @@ in
   # LoadCredential into the reconciler's runtime credentials directory.
   age.secrets.ntfy-admin-password = {
     generator.script = "base64";
-    rekeyFile = ../secrets/ntfy-admin-password.age;
   };
   age.secrets.ntfy-alertmanager-password = {
     generator.script = "base64";
-    rekeyFile = ../secrets/ntfy-alertmanager-password.age;
   };
 
   services.nix-hapi.enable = true;
   services.nix-hapi-ntfy = {
     enable = true;
-    # Threaded explicitly so nix-config-private's overridePkg substitution
-    # (which patches the provider's Cargo git deps to gitea) is what
-    # actually runs.  The module's own self.packages default would resolve
-    # to the un-patched build whose Cargo.lock points nix-hapi-lib at
-    # GitHub, unreachable from silicon's nix-daemon.
-    package = flake-inputs.nix-hapi-provider-ntfy.packages.${system}.default;
-
     scopes.silicon = {
       provider = {
         # Full store path so the reconciler doesn't depend on systemd's

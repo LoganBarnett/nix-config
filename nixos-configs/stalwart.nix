@@ -42,7 +42,8 @@ let
   strippedAdminCred = "${strippedCredsDir}/${adminCredential}";
 
   internalKeySecret = "tls-mail.${domain}.key";
-  internalCertFile = "${../secrets/tls-mail.${domain}.crt}";
+  internalCertFile =
+    "${config.hodix.tls.certificates.${internalFqdn}.certificateFile}";
 in
 {
   imports = [ ./stalwart-facts.nix ];
@@ -92,21 +93,12 @@ in
 
   networking.dnsAliases = [ "mail" ];
 
-  # Internal TLS leaf cert for mail.<internal-domain>.  agenix-rekey
-  # generates secrets/tls-mail.<domain>.key.age and the plain .crt file.
-  tls.tls-leafs.${internalFqdn} = {
-    fqdn = internalFqdn;
-    ca = config.age.secrets.proton-ca;
-  };
+  # TLS leaf for mail.<internal-domain>, signed by the hodon's root.
+  tls.tls-leafs.${internalFqdn}.fqdn = internalFqdn;
 
-  # LDAP service account.  ldap-auth.nix auto-emits its plaintext and
-  # hashed password secrets given this declaration.
-  auth.ldap.users.${serviceAccount} = {
-    fullName = "Stalwart mail service account";
-    type = "service";
-    group = "stalwart-mail";
-    managed = true;
-  };
+  # The LDAP service account.  hodon.serviceAccounts holds it, and declaring it
+  # here hands this host its password.
+  auth.ldap.users.${serviceAccount}.group = "stalwart-mail";
 
   # Fallback admin credential for Stalwart's HTTP management API.
   # Plaintext passphrase, agenix-rekey'd, delivered via LoadCredential.

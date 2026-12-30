@@ -8,4 +8,4 @@ rsync --archive \
   --rsync-path "sudo -u nextcloud rsync" \
   --exclude Music \
   ~/Dropbox/music \
-  silicon.proton:data/data/logan/files/music
+  silicon.proton.hodon.internal:data/data/logan/files/music

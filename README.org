@@ -1945,14 +1945,14 @@ as an OIDC identity provider (preferred going forward).
   Browser / Client
        │
        ▼
-  Authelia (silicon, authelia.proton)
+  Authelia (silicon, authelia.proton.hodon.internal)
   ├─ OIDC authorization server
   ├─ Session management & access-control policy
   └─ Delegates identity to OpenLDAP
        │
        ▼
-  OpenLDAP (silicon, ldap.proton:636, LDAPS only)
-  ├─ dc=proton,dc=org
+  OpenLDAP (silicon, ldap.proton.hodon.internal:636, LDAPS only)
+  ├─ dc=proton,dc=hodon,dc=internal
   ├─ ou=users  (person accounts + service accounts)
   └─ ou=groups (groupOfNames; memberOf overlay)
 #+end_src
@@ -1961,15 +1961,8 @@ as an OIDC identity provider (preferred going forward).
 
 The LDAP tree is facts-driven.  ~nixos-modules/facts.nix~ is the single
 source of truth for human accounts, group memberships, and service
-endpoints.  A Rust tool (~ldap-reconciler~) runs hourly on silicon,
-reading a JSON projection of ~facts.nix~ and reconciling the live
-directory against it.
+endpoints.
 
-- Service accounts are declared inline in each service's NixOS config
-  via ~auth.ldap.users."<host>-<service>-service"~.  agenix-rekey
-  auto-generates plaintext and hashed password secrets.
-- Person account passwords are set once on creation and left alone by
-  the reconciler (~managed = false~).
 - Secrets reach services via systemd ~LoadCredential~, never via
   filesystem ownership.
 

@@ -12,7 +12,8 @@
   ...
 }:
 let
-  teaConfigPath = "${config.home.homeDirectory}/Library/Application Support/tea/config.yml";
+  teaConfigPath =
+    "${config.home.homeDirectory}/Library/Application Support/tea/config.yml";
 in
 {
   imports = [
@@ -32,9 +33,9 @@ in
   #       cat > "$config_file" <<'EOF'
   # logins:
   #   - name: gitea
-  #     url: https://gitea.proton
+  #     url: https://gitea.proton.hodon.internal
   #     default: true
-  #     ssh_host: gitea.proton
+  #     ssh_host: gitea.proton.hodon.internal
   #     ssh_key: $HOME/.ssh/id_rsa
   #     insecure: false
   #     ssh_certificate_principal: ""

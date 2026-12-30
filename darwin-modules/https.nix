@@ -27,8 +27,12 @@ let
     server {
       listen ${toString fqdn-cfg.externalPort} ssl;
       server_name ${fqdn-cfg.fqdn};
-      ssl_certificate ${../secrets/tls-${fqdn-cfg.fqdn}.crt};
-      ssl_certificate_key ${config.age.secrets."tls-${fqdn-cfg.fqdn}.key".path};
+      ssl_certificate ${
+        config.hodix.tls.certificates.${fqdn-cfg.fqdn}.certificateFile
+      };
+      ssl_certificate_key ${
+        config.hodix.tls.certificates.${fqdn-cfg.fqdn}.keyFile
+      };
       location / {
         proxy_pass http://127.0.0.1:${toString fqdn-cfg.internalPort};
         proxy_http_version 1.1;
@@ -113,7 +117,6 @@ in
       map (fqdn-cfg: {
         "${fqdn-cfg.fqdn}" = {
           inherit (fqdn-cfg) fqdn;
-          ca = config.age.secrets.proton-ca;
         };
       }) fqdns
     );

@@ -23,9 +23,6 @@ fi
 secretsDir="$FLAKE_ROOT/secrets"
 host=$(hostname -s)
 
-master_identity_name="$(
-  nix eval --raw --file "$FLAKE_ROOT/secrets/master-identity.nix" identity
-)"
 # agenix-rekey coerces hostPubkey to the key's content, so this holds the key
 # itself rather than a file path.
 host_pubkey_content="$(
@@ -40,18 +37,19 @@ host_pubkey_content="$(
 # configuration only yields the key's content, find the committed file by
 # content match to learn the stem.
 host_pubkey_file=""
-for candidate in "$secretsDir"/*.pub; do
+for candidate in "$secretsDir"/generated/*.pub; do
   if [[ "$(cat "$candidate")" == "$host_pubkey_content" ]]; then
     host_pubkey_file="$candidate"
     break
   fi
 done
 if [[ -z "$host_pubkey_file" ]]; then
-  echo "error: No .pub under secrets/ matches this host's age.rekey.hostPubkey." >&2
+  echo "error: No .pub under secrets/generated/ matches this host's" >&2
+  echo "error: age.rekey.hostPubkey." >&2
   exit 1
 fi
 rage \
-  --identity "$secretsDir/$master_identity_name" \
+  --identity "$secretsDir/master.age" \
   --decrypt "${host_pubkey_file%.pub}.age" \
   | sudo tee /etc/ssh/ssh_host_ed25519_key >/dev/null
 # tee leaves the file world-readable, which a private key must never be.

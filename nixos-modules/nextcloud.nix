@@ -27,7 +27,7 @@
 # https://docs.nextcloud.com/server/latest/admin_manual/configuration_user/user_auth_ldap.html
 #
 # You can see a listing of apps on https://apps.nextcloud.com or locally via
-# https://nextcloud.proton/settings/apps.
+# https://nextcloud.proton.hodon.internal/settings/apps.
 #
 # This setup might seem a little janky but I have to fight with systemd quite a
 # bit to make it robust and able to survive a reboot.  In essence, there's been
@@ -49,15 +49,22 @@
 }:
 let
   fqdn = "nextcloud.${facts.network.domain}";
+  base-dn = config.hodix.ldap.server.baseDn;
+  login-filter = lib.concatStrings [
+    "(&(&(|(objectclass=inetOrgPerson))"
+    "(|(memberof=cn=nextcloud-users,ou=groups,${base-dn})))"
+    "(uid=%uid))"
+  ];
+  user-filter = lib.concatStrings [
+    "(&(|(objectclass=inetOrgPerson))"
+    "(|(memberof=cn=nextcloud-admins,ou=groups,${base-dn})"
+    "(memberof=cn=nextcloud-users,ou=groups,${base-dn})))"
+  ];
   data-dir = "/tank/data/nextcloud";
 in
 {
   networking.dnsAliases = [ "nextcloud" ];
-  auth.ldap.users."${host-id}-nextcloud-service" = {
-    fullName = "${host-id}-nextcloud-service";
-    description = "Nextcloud service account on ${host-id}.";
-    group = "root";
-  };
+  auth.ldap.users."${host-id}-nextcloud-service" = { };
   auth.ldap.groups."nextcloud-users" = {
     description = "People who can use Nextcloud.";
   };
@@ -74,7 +81,6 @@ in
     nextcloud-admin-password = {
       # See secrets.nix for where this is declared.
       generator.script = "long-passphrase";
-      rekeyFile = ../secrets/nextcloud-admin-pass.age;
     };
   };
   environment.systemPackages = [
@@ -292,7 +298,7 @@ in
     nextcloud-custom-config =
       let
         # Ordering after ldap-ready.target and nss-lookup.target is required
-        # because the script does `ldapwhoami -H ldaps://ldap.proton` -- it
+        # because the script does `ldapwhoami -H ldaps://ldap.<domain>` -- it
         # needs a reachable LDAP server (gated by ldap-ready.target) and host
         # name resolution (gated by nss-lookup.target).  Without these the
         # oneshot races those services during nixos-rebuild switch and fails
@@ -322,7 +328,7 @@ in
         # having clicked around in the UI.
         script =
           let
-            uid = "uid=${host-id}-nextcloud-service,ou=users,dc=proton,dc=org";
+            uid = "uid=${host-id}-nextcloud-service,ou=users,${base-dn}";
             passwordPath =
               "/run/credentials/nextcloud-custom-config.service/nextcloud-service-ldap-password";
             ldapHost = "ldap.${facts.network.domain}";
@@ -349,14 +355,14 @@ in
                 fi
                 $set ldapHost "ldaps://${ldapHost}"
                 $set ldapPort "636"
-                $set ldapBase "dc=proton,dc=org"
-                $set ldapBaseGroups "dc=proton,dc=org"
-                $set ldapBaseUsers "dc=proton,dc=org"
+                $set ldapBase "${base-dn}"
+                $set ldapBaseGroups "${base-dn}"
+                $set ldapBaseUsers "${base-dn}"
                 $set ldapAgentName "${uid}"
                 $set ldapAgentPassword "$(cat "${passwordPath}")"
                 $set ldapAttributesForUserSearch "uid"
                 $set ldapExpertUsernameAttr "uid"
-                $set ldapLoginFilter "(&(&(|(objectclass=inetOrgPerson))(|(memberof=cn=nextcloud-users,ou=groups,dc=proton,dc=org)))(uid=%uid))"
+                $set ldapLoginFilter "${login-filter}"
                 $set ldapLoginFilterEmail "0"
                 $set ldapLoginFilterMode "1"
                 $set ldapLoginFilterUsername "1"
@@ -364,7 +370,7 @@ in
                 $set ldapNestedGroups "0"
                 $set ldapPagingSize "500"
                 $set ldapAdminGroup "nextcloud-admins"
-                $set ldapUserFilter "(&(|(objectclass=inetOrgPerson))(|(memberof=cn=nextcloud-admins,ou=groups,dc=proton,dc=org)(memberof=cn=nextcloud-users,ou=groups,dc=proton,dc=org)))"
+                $set ldapUserFilter "${user-filter}"
                 $set ldapUserFilterGroups "nextcloud-admins;nextcloud-users"
                 $set ldapUserFilterMode "1"
                 $set ldapUserFilterObjectClass "inetOrgPerson"

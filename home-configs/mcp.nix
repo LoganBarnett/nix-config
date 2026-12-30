@@ -16,6 +16,7 @@
 # intentionally out of scope for this file.
 ################################################################################
 {
+  facts,
   lib,
   osConfig,
   pkgs,
@@ -38,7 +39,7 @@ let
     export GITEA_ACCESS_TOKEN="$token"
     exec ${pkgs.gitea-mcp-server}/bin/gitea-mcp \
       -t stdio \
-      -host ${lib.escapeShellArg "https://gitea.proton"} \
+      -host ${lib.escapeShellArg "https://gitea.${facts.network.domain}"} \
       -read-only
   '';
 
@@ -84,8 +85,9 @@ in
       #             a local Unix socket only (tunnel / run-on-silicon / TCP).
       #
       #   ntfy      No packaged server; needs a small stdio MCP over the publish
-      #             API at https://ntfy.proton (token as an issued secret next
-      #             to the others in agnostic-configs/mcp-credentials.nix).
+      #             API at https://ntfy.proton.hodon.internal (token as an
+      #             issued secret next to the others in
+      #             agnostic-configs/mcp-credentials.nix).
       #             This is the one write-capable server.
     };
   };

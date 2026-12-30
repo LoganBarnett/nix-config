@@ -1,199 +1,54 @@
 ################################################################################
-# Activates the ldap-server module and populates it from auth.ldap.* options
-# collected across all hosts in the cluster, via the typed nix-hapi-ldap
-# module.
+# The LDAP server's additions.  hodix runs the server and feeds it the persons,
+# groups, and service accounts in the hodon's facts.  What remains here is what
+# the facts cannot say: the groups and members each service declares through
+# auth.ldap.groups on its own host, and which group on this host reads a
+# service's password.
 #
-# Each service host declares its LDAP users and groups inline via the
-# auth.ldap.{users,groups} options (provided by nixos-modules/ldap-auth.nix).
-# This config aggregates those declarations from specialArgs.nodes and feeds
-# them through the typed `services.nix-hapi-ldap.scopes` schema, which
-# translates to the JSON the reconciler consumes.
-#
-# ldap-auth-facts.nix handles the person accounts (sourced from facts.nix).
-# Service accounts come from each service's own config via nodes.
+# The groups block is a workaround.  hodix has no group description and takes
+# no service account as a member.  When both land, the descriptions and the
+# alertmanager membership move into hodon.groups and the block goes, along
+# with auth.ldap.groups in nixos-modules/ldap-auth.nix:
+#   https://github.com/LoganBarnett/hodix/issues/9
+#   https://github.com/LoganBarnett/hodix/issues/10
 ################################################################################
 {
   config,
-  facts,
-  flake-inputs,
   lib,
   nodes,
-  pkgs,
-  system,
   ...
 }:
 let
-  base-dn = "dc=proton,dc=org";
-
-  # Collect LDAP users from every host.  Darwin and container hosts that do
-  # not import ldap-auth.nix contribute an empty attrset and are skipped.
-  all-ldap-users = lib.foldlAttrs (
-    acc: _: hostCfg:
-    acc // (lib.attrByPath [ "config" "auth" "ldap" "users" ] { } hostCfg)
-  ) { } nodes;
-
-  # Collect LDAP groups from every host, merging member lists so each group
-  # accumulates members from all contributing hosts.
+  base-dn = config.hodix.ldap.server.baseDn;
+  # Groups from every host, with their members merged.  Darwin and container
+  # hosts that do not import ldap-auth.nix contribute an empty attrset.
   all-ldap-groups = lib.foldlAttrs (
     acc: _: hostCfg:
     lib.recursiveUpdate acc (
       lib.attrByPath [ "config" "auth" "ldap" "groups" ] { } hostCfg
     )
   ) { } nodes;
-
-  # Users from other hosts whose secrets are not yet in config.age.secrets.
-  # Silicon's own users are already emitted by ldap-auth.nix; only foreigners
-  # need to be declared here to make them available as LoadCredential paths.
-  foreign-ldap-users = lib.filterAttrs (
-    name: _: !(lib.hasAttr name config.auth.ldap.users)
-  ) all-ldap-users;
-
-  # The systemd unit name determines the credential directory path.
-  credential-path =
-    name: "/run/credentials/nix-hapi-ldap.service/${name}-ldap-password-hashed";
-
-  # Credential name -> agenix secret path, one per LDAP user across all hosts.
-  user-credentials = lib.mapAttrsToList (
-    name: _:
-    "${name}-ldap-password-hashed"
-    + ":${config.age.secrets."${name}-ldap-password-hashed".path}"
-  ) all-ldap-users;
-
-  inherit (flake-inputs.nix-hapi.lib) mkManagedFromPath mkInitialFromPath;
-
+  # An empty description means none.
+  description = text: if text != "" then text else null;
 in
 {
-  imports = [
-    ./ldap-auth-facts.nix
-    flake-inputs.nix-hapi-provider-ldap.nixosModules.default
-  ];
-  networking.dnsAliases = [ "ldap" ];
-
-  services.ldap-server.enable = true;
-
-  # Emit plaintext and hashed password secrets for users declared on foreign
-  # hosts.  Those hosts' ldap-auth.nix already declared them with shared = true;
-  # this gives silicon the rekeyed copies it needs to pass to the reconciler
-  # via LoadCredential.  Silicon's own users are covered by ldap-auth.nix.
-  age.secrets = lib.mkMerge (
-    lib.mapAttrsToList (
-      name: ucfg:
-      lib.optionalAttrs ucfg.enable {
-        "${name}-ldap-password" = {
-          generator.script = "passphrase";
-          group = "root";
-          shared = true;
-          rekeyFile = ../secrets/${name}-ldap-password.age;
-          mode = "0440";
-        };
-        "${name}-ldap-password-hashed" = {
-          group = "root";
-          shared = true;
-          generator = {
-            script = "slapd-hashed";
-            dependencies = [ config.age.secrets."${name}-ldap-password" ];
-          };
-          rekeyFile = ../secrets/${name}-ldap-password-hashed.age;
-          mode = "0440";
-        };
-      }
-    ) foreign-ldap-users
-  );
-
-  services.nix-hapi.enable = true;
-  services.nix-hapi.package = flake-inputs.nix-hapi.packages.${system}.default;
-  services.nix-hapi-ldap = {
-    enable = true;
-    # Use the consumer's flake-inputs view of the package so that
-    # nix-config-private's `overridePkg` (which substitutes the patched
-    # build with rewritten Cargo git deps for the gitea-only environment)
-    # is what actually runs.
-    package = flake-inputs.nix-hapi-provider-ldap.packages.${system}.default;
-
-    scopes."proton-ldap" = {
-      provider = {
-        url = "ldaps://ldap.${facts.network.domain}";
-        baseDn = base-dn;
-        bindDn = "cn=admin,${base-dn}";
-        bindPassword = mkManagedFromPath "/run/credentials/nix-hapi-ldap.service/ldap-root-pass";
-      };
-
-      users = lib.mapAttrs (
-        name: ucfg:
-        {
-          cn = ucfg.fullName;
-          sn = name;
-          userPassword =
-            if ucfg.managed then
-              mkManagedFromPath (credential-path name)
-            else
-              mkInitialFromPath (credential-path name);
-          description = if ucfg.description != "" then ucfg.description else null;
-        }
-        // lib.optionalAttrs ucfg.email.enable {
-          # Primary derived from email.username + the internal network domain,
-          # extended by any explicit aliases.  LDAP `mail` is multi-valued at
-          # the protocol layer, but the provider's `list_live` normalises
-          # single-valued attributes to JSON scalars, so a one-element list
-          # here would compare unequal to the live scalar on every run.
-          # Emit a bare string when there's exactly one address and a list
-          # only when aliases are declared.
-          mail =
-            let
-              all = [
-                "${ucfg.email.username}@${facts.network.domain}"
-              ]
-              ++ ucfg.email.aliases;
-            in
-            if builtins.length all == 1 then builtins.head all else all;
-        }
-      ) all-ldap-users;
-
-      groups = lib.mapAttrs (_name: group: {
-        description = if group.description != "" then group.description else null;
-        members = group.members;
-      }) all-ldap-groups;
-    };
+  hodix.ldap.server = {
+    # A service's group exists on the service's own host alone, so only the
+    # services this host runs name one.
+    accounts = lib.mapAttrs (_: user: { inherit (user) group; }) (
+      lib.filterAttrs (_: user: user.enable) config.auth.ldap.users
+    );
+    groups = lib.mapAttrs (_: group: {
+      description = description group.description;
+      inherit (group) members;
+    }) all-ldap-groups;
   };
 
-  # Extend the generated service with LDAP ordering, credentials,
-  # hardening, and restart triggers.
-  systemd.services.nix-hapi-ldap = {
-    # Wait for name resolution and a corrected clock.  Starting before either
-    # fails the reconciler.  This is because it connects to the LDAP server by
-    # name and verifies the server's TLS certificate.
-    after = [
-      "openldap.service"
-      "run-agenix.d.mount"
-      "network-online.target"
-      "nss-lookup.target"
-      "time-sync.target"
-    ];
-    # Leave time-sync.target out.  A passive target is pulled in by its
-    # provider.  The provider here is chronyd.
-    wants = [
-      "openldap.service"
-      "run-agenix.d.mount"
-      "network-online.target"
-      "nss-lookup.target"
-    ];
-    # Restart when the tree JSON or any LDAP password hash changes.
-    restartTriggers = [
-      config.services.nix-hapi.jsonFiles.ldap
-    ]
-    ++ lib.mapAttrsToList (
-      name: _: config.age.secrets."${name}-ldap-password-hashed".file
-    ) all-ldap-users;
-    serviceConfig = {
-      RemainAfterExit = true;
-      LoadCredential = [
-        "ldap-root-pass:${config.age.secrets.ldap-root-pass.path}"
-      ]
-      ++ user-credentials;
-      DynamicUser = true;
-      PrivateTmp = true;
-      ProtectSystem = "strict";
-      ProtectHome = true;
-    };
+  # The live units carry these, and the provider removes an attribute it does
+  # not see declared.
+  services.nix-hapi-ldap.servers.ldap.entries.${base-dn}.entries = {
+    "ou=users".description = "Users in the proton network.";
+    "ou=groups".description = "Groups in the proton network.";
   };
+
 }

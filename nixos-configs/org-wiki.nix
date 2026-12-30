@@ -1,8 +1,8 @@
 ################################################################################
-# Org-mode wiki served at wiki.proton.
+# Org-mode wiki served at wiki.proton.hodon.internal.
 #
 # Content lives in a local git clone at /var/lib/org-wiki-web/content, pushed
-# to gitea.proton/logan/wiki after each save and pulled on push webhooks.
+# to logan/wiki on Gitea after each save and pulled on push webhooks.
 ################################################################################
 {
   config,

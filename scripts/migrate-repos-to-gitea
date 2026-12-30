@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 
-# Migrates repos from GitHub (LoganBarnett) to Gitea (gitea.proton).
+# Migrates repos from GitHub (LoganBarnett) to Gitea
+# (gitea.proton.hodon.internal).
 # This script:
 # - Finds all git repos in ~/dev
 # - Identifies those with LoganBarnett GitHub remotes
-# - Creates matching repos on gitea.proton
+# - Creates matching repos on gitea.proton.hodon.internal
 # - Pushes all branches and tags to gitea
 # - Renames 'origin' remote to 'github'
 # - Adds gitea as new 'origin'
@@ -16,7 +17,7 @@
 
 set -euo pipefail
 
-readonly GITEA_HOST="gitea.proton"
+readonly GITEA_HOST="gitea.proton.hodon.internal"
 readonly GITEA_SSH_PORT="2222"
 readonly GITHUB_USER="LoganBarnett"
 readonly GITEA_USER="logan"
