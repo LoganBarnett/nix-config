@@ -953,11 +953,11 @@
         "rust-template": "rust-template"
       },
       "locked": {
-        "lastModified": 1798399268,
-        "narHash": "sha256-HFOIEQvdIL2Ctnhat0GCi1QzUAi/f3i7zUU5LRUsGXg=",
+        "lastModified": 1798599405,
+        "narHash": "sha256-sDBbDICTKti6/0IskDH80zEV9k1YFXId+0tNDsdm3D0=",
         "owner": "LoganBarnett",
         "repo": "emacs-config",
-        "rev": "45bf1a23268d6ca70666cc23d97770d4dacdc895",
+        "rev": "4d47eceaea39889c50b2eadb1faf5a185f8447e2",
         "type": "github"
       },
       "original": {
