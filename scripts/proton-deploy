@@ -18,6 +18,10 @@ set -euo pipefail
 # instead.  There is also "boot", which just installs the boot loader.
 # "install" is this script's own verb for a brand new host and is handled
 # below.
+#
+# --target-host <address> names where ssh reaches the host.  For install it
+# is the live installer.  For a switch it is a host whose hodon name does not
+# resolve yet, such as the one that moves DNS onto the hodon's domain.
 verb="$1"
 host="$2"
 shift 2
@@ -197,6 +201,28 @@ EOM
   exit 0
 fi
 
+# Where ssh reaches the host.  --target-host replaces the hodon name, and
+# every other argument passes through to the rebuild command.
+address="$host.$domain"
+passthrough=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --target-host)
+      address="${2:?--target-host needs a value}"
+      shift 2
+      ;;
+    *)
+      passthrough+=("$1")
+      shift
+      ;;
+  esac
+done
+if [ ${#passthrough[@]} -gt 0 ]; then
+  set -- "${passthrough[@]}"
+else
+  set --
+fi
+
 if [ "$deploy_type" = "darwin" ]; then
   # darwin-rebuild does not support --target-host (PR #1631 pending upstream).
   if [ "$verb" != "switch" ]; then
@@ -214,12 +240,12 @@ if [ "$deploy_type" = "darwin" ]; then
     # (source trees are content-addressed, so no store-signing issues),
     # then run darwin-rebuild on the remote against the archived flake.
     # This reuses the host's existing sudo rule for darwin-rebuild.
-    echo "Archiving flake to $host.$domain..." >&2
-    flake_path=$(nix flake archive --to "ssh-ng://${host}.$domain" --json \
+    echo "Archiving flake to $address..." >&2
+    flake_path=$(nix flake archive --to "ssh-ng://$address" --json \
       | jq -r '.path')
-    echo "Building and activating on $host.$domain..." >&2
+    echo "Building and activating on $address..." >&2
     # shellcheck disable=SC2029
-    ssh "$host.$domain" sudo darwin-rebuild switch \
+    ssh "$address" sudo darwin-rebuild switch \
       --flake "${flake_path}#${host}"
   fi
 else
@@ -241,14 +267,14 @@ else
     # invoking user with remote sudo, which prompts for a password on hosts that
     # require one.
     # -o sets a client option.
-    if ssh -o BatchMode=yes -o ConnectTimeout=10 "root@$host.$domain" true \
+    if ssh -o BatchMode=yes -o ConnectTimeout=10 "root@$address" true \
         2>/dev/null; then
-      echo "Deploying to $host.$domain as root via the deploy identity..." >&2
-      target="root@$host.$domain"
+      echo "Deploying to $address as root via the deploy identity..." >&2
+      target="root@$address"
       sudo_flags=()
     else
-      echo "$host.$domain refused the deploy identity.  Using remote sudo." >&2
-      target="$host.$domain"
+      echo "$address refused the deploy identity.  Using remote sudo." >&2
+      target="$address"
       sudo_flags=(--sudo)
     fi
     nixos-rebuild \
