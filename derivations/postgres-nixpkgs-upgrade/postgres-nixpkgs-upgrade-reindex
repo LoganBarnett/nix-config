@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+##
+# Rebuild the indexes of every database whose recorded collation version is
+# not the one the running glibc provides, then record the new version.  A
+# glibc upgrade can reorder text, and an index built under the old order can
+# miss rows or admit duplicates under the new one.  PostgreSQL warns on every
+# connection until the version is refreshed.
+#
+# Runs on the database host as root.  Rebuilding locks each table while its
+# indexes rebuild, so a service writing to it stalls until its turn is over.
+# Running it again when nothing is mismatched does nothing.
+##
+
+set -euo pipefail
+
+as_postgres() {
+  # Standard input may be this script itself, arriving over ssh.
+  sudo --user postgres psql --no-align --tuples-only --quiet \
+    --set ON_ERROR_STOP=1 "$@" < /dev/null
+}
+
+# Databases on the C collation have no version on either side, so they are
+# never listed.
+mismatched() {
+  as_postgres --command "
+    SELECT datname
+    FROM pg_database
+    WHERE datallowconn
+      AND datcollversion
+        IS DISTINCT FROM pg_database_collation_actual_version(oid)
+    ORDER BY datname;
+  "
+}
+
+# A rebuild that fails on a unique index means the new order exposed
+# duplicates, and refreshing the version over them would hide that.
+# -r keeps backslashes in a name literal.
+while IFS= read -r database; do
+  echo "reindexing $database" >&2
+  as_postgres --dbname "$database" --command "REINDEX DATABASE \"$database\";"
+  as_postgres \
+    --command "ALTER DATABASE \"$database\" REFRESH COLLATION VERSION;"
+done < <(mismatched)
+
+remaining="$(mismatched)"
+if [[ -n "$remaining" ]]; then
+  echo "error: still mismatched after the pass: $remaining" >&2
+  exit 1
+fi
+echo "Every database matches its collation version." >&2

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+##
+# Bring a host's PostgreSQL cluster up to date after a nixpkgs upgrade.  A
+# nixpkgs update can move PostgreSQL onto a new glibc, and the cluster then
+# needs work that NixOS does not do for it.  Each piece of that work is a
+# sibling script named postgres-nixpkgs-upgrade-<operation>.  The operations
+# run on the host as root, in order, and the first failure stops the run.
+#
+# The host is reached at <host>.<domain> unless an address is given.  The
+# domain comes from the flake in the current directory.
+##
+
+set -euo pipefail
+
+host="${1:-}"
+address="${2:-}"
+if [[ -z "$host" ]]; then
+  echo "Usage: $0 <host> [address]" >&2
+  exit 1
+fi
+if [[ -z "$address" ]]; then
+  if ! domain="$(nix eval --raw '.#hodon.domain')"; then
+    echo "error: $PWD is not a hodon flake checkout.  Pass the address." >&2
+    exit 1
+  fi
+  address="$host.$domain"
+fi
+# The operations sit beside this script under the path it was invoked by, in
+# the checkout and in the installed package alike.  Resolving a symlink first
+# would land in this script's own store path, which holds nothing else.
+operations_dir="$(dirname "$0")"
+# A later operation assumes the earlier ones are done.
+operations=(
+  reindex
+)
+for operation in "${operations[@]}"; do
+  echo "==> $operation on $host" >&2
+  # -s reads the script from standard input, so the host needs no copy of it.
+  ssh "root@$address" bash -s \
+    < "$operations_dir/postgres-nixpkgs-upgrade-$operation"
+done
+echo "PostgreSQL on $host is up to date." >&2

@@ -36,6 +36,13 @@ let
     # onto its PATH.
     nix = config.nix.package;
   };
+  postgres-nixpkgs-upgrade =
+    pkgs.callPackage ../derivations/postgres-nixpkgs-upgrade/default.nix
+      {
+        # The system's Nix, so the script does not pull a second implementation
+        # onto its PATH.
+        nix = config.nix.package;
+      };
   remote-deploy = pkgs.callPackage ../derivations/remote-deploy.nix { };
   secret-server-token-get =
     pkgs.callPackage ../derivations/secret-server-token-get.nix
@@ -101,6 +108,8 @@ in
     # Provision a new host's SSH host key and rekey its secrets, before the
     # host exists.
     nix-host-new
+    # Bring a host's PostgreSQL cluster up to date after a nixpkgs upgrade.
+    postgres-nixpkgs-upgrade
     # Break-glass deploy: rsync the flake to a host and run nixos-rebuild
     # switch there.  proton-deploy is the normal path.
     remote-deploy
