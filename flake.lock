@@ -2148,11 +2148,11 @@
         "rust-overlay": "rust-overlay_24"
       },
       "locked": {
-        "lastModified": 1794544297,
-        "narHash": "sha256-kBrmj0sduj0/iVyjY/ZePeeImLmnh5g2MLezmqBP7T4=",
+        "lastModified": 1798685531,
+        "narHash": "sha256-rJn3neNfvNJ8Ny4Co8FT7PpEAnaS5t7kb312tCbSOFg=",
         "owner": "LoganBarnett",
         "repo": "nix-hapi-provider-ldap",
-        "rev": "b5fdd5b14518d25fe6a250108315d0af0b54c160",
+        "rev": "ff18ba544b0de265531205fa376ae23d9049aecc",
         "type": "github"
       },
       "original": {
@@ -4550,11 +4550,11 @@
         "nixpkgs": "nixpkgs_36"
       },
       "locked": {
-        "lastModified": 1773716879,
-        "narHash": "sha256-vXCTasEzzTTd0ZGEuyle20H2hjRom66JeNr7i2ktHD0=",
+        "lastModified": 1798621785,
+        "narHash": "sha256-1jZdLsenuY5nvU7+WCqmy65/XgqZNudenUdmkUj7R/0=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "1a9ddeb45c5751b800331363703641b84d1f41f0",
+        "rev": "dc0ed2f6afc305ab037ef68366c83e51af2ad3bf",
         "type": "github"
       },
       "original": {
