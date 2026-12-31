@@ -1914,7 +1914,7 @@ direnv allow
 * TLS Certificate Trusting
 ** iOS
 
-1. Email ~./secrets/proton-ca.crt~ to the recipient.
+1. Email ~./secrets/generated/root-ca.crt~ to the recipient.
 2. Open the email in iOS.
 3. Tap the name of the file (not the download button).
 4. Choose the current device to install the profile.
@@ -1927,11 +1927,11 @@ direnv allow
 10. Go to the root of the Settings app.
 11. Navigate to General -> About -> Certificate Trust Settings.  The last entry
     will be at the bottom.
-12. Turn on the domain for the network (~proton~).
+12. Turn on ~hodon.internal~.  The entry carries the root's name.
 13. Press Continue.
-14. Verify by navigating to a resource such as https://home-assistant.proton -
-    it doesn't matter if you can't log in.  You just need the page to load
-    without a security warning.
+14. Verify by loading a page such as https://nextcloud.proton.hodon.internal.
+    Logging in does not matter.  The page must load without a security
+    warning.
 * Authentication
 
 ** Architecture
