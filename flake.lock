@@ -1744,11 +1744,11 @@
         "rust-template": "rust-template_2"
       },
       "locked": {
-        "lastModified": 1798437658,
-        "narHash": "sha256-tfGQnneFEBOI7W9yYqqYXkFmMpzslS/dacAccvDtDzc=",
+        "lastModified": 1798678702,
+        "narHash": "sha256-yLio/59qc5uowrjRJtpPNdZu47IkFeixK57JuMOmvx4=",
         "owner": "LoganBarnett",
         "repo": "hodix",
-        "rev": "8d4e0537d5402a32514b9ed0fe8da26da8bfe2e3",
+        "rev": "0853d33c9a5282d8276dd9801da781d61bf17748",
         "type": "github"
       },
       "original": {
