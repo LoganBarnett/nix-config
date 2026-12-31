@@ -106,9 +106,12 @@ let
     install -m 0644 ${
       ./freeradius/mods-available/eap
     }           $out/mods-available/eap
-    install -m 0644 ${
-      ./freeradius/mods-available/ldap
-    }          $out/mods-available/ldap
+    substitute ${./freeradius/mods-available/ldap} $out/mods-available/ldap \
+      --replace-fail '@ldap-url@' 'ldaps://${config.hodix.ldap.server.fqdn}' \
+      --replace-fail '@bind-dn@' \
+        'uid=${host-id}-freeradius-service,ou=users,${base-dn}' \
+      --replace-fail '@base-dn@' '${base-dn}'
+    chmod 0644 $out/mods-available/ldap
     install -m 0644 ${
       ./freeradius/mods-available/sql
     }           $out/mods-available/sql

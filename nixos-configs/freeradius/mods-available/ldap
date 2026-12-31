@@ -9,14 +9,14 @@
 #
 # UNVALIDATED: needs `radiusd -X` iteration against the live directory.
 ldap {
-	server   = 'ldaps://ldap.proton'
-	identity = 'uid=silicon-freeradius-service,ou=users,dc=proton,dc=org'
+	server   = '@ldap-url@'
+	identity = '@bind-dn@'
 
 	# Provides: password = "..."  -- the bind passphrase, delivered via
 	# LoadCredential and kept out of the Nix store.  See freeradius.nix.
 	$INCLUDE /run/credentials/freeradius.service/ldap-bind
 
-	base_dn = 'dc=proton,dc=org'
+	base_dn = '@base-dn@'
 
 	user {
 		base_dn = "ou=users,${..base_dn}"

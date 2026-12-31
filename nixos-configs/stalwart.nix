@@ -26,7 +26,7 @@
 }:
 let
   domain = facts.network.domain;
-  baseDn = "dc=${domain},dc=org";
+  baseDn = config.hodix.ldap.server.baseDn;
   internalFqdn = "mail.${domain}";
 
   serviceAccount = "stalwart";
@@ -245,15 +245,15 @@ in
     # restarts on settings changes by itself.
     restartTriggers = [ (builtins.toJSON config.services.stalwart.settings) ];
     after = [
-      "ldap-reconciler.service"
       "ldap-ready.target"
+      "nix-hapi-ldap.service"
       "nss-lookup.target"
       "run-agenix.d.mount"
       "tank-data.mount"
     ];
     wants = [
-      "ldap-reconciler.service"
       "ldap-ready.target"
+      "nix-hapi-ldap.service"
       "nss-lookup.target"
     ];
     requires = [

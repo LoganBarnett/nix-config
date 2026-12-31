@@ -435,9 +435,9 @@ let
         # auth works on first boot, but don't fail if the reconciler errors.
         after = [
           "network.target"
-          "ldap-reconciler.service"
+          "nix-hapi-ldap.service"
         ];
-        wants = [ "ldap-reconciler.service" ];
+        wants = [ "nix-hapi-ldap.service" ];
       };
 
       systemd.targets."mastodon-${name}-streaming" = {
