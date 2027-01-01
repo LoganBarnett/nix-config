@@ -255,7 +255,6 @@
     };
     sytter = {
       url = "github:LoganBarnett/sytter";
-      # url = "git+ssh://git@gitea.proton.hodon.internal:2222/logan/sytter";
     };
   };
 
