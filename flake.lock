@@ -1744,11 +1744,11 @@
         "rust-template": "rust-template_2"
       },
       "locked": {
-        "lastModified": 1798678702,
-        "narHash": "sha256-yLio/59qc5uowrjRJtpPNdZu47IkFeixK57JuMOmvx4=",
+        "lastModified": 1798842563,
+        "narHash": "sha256-c173G3xaC19DfHohJ8iStCy28I9gll5060eUmWT6CdQ=",
         "owner": "LoganBarnett",
         "repo": "hodix",
-        "rev": "0853d33c9a5282d8276dd9801da781d61bf17748",
+        "rev": "0e612a09ac831a7f8f2b23ae109ffa3ccea9263d",
         "type": "github"
       },
       "original": {
@@ -1886,11 +1886,11 @@
         "rev": "97f2d9fb70ac52b5f5334de654ae5323baff1894",
         "revCount": 13,
         "type": "git",
-        "url": "ssh://git@gitea.proton:2222/logan/metalps"
+        "url": "ssh://git@gitea.proton.hodon.internal:2222/logan/metalps"
       },
       "original": {
         "type": "git",
-        "url": "ssh://git@gitea.proton:2222/logan/metalps"
+        "url": "ssh://git@gitea.proton.hodon.internal:2222/logan/metalps"
       }
     },
     "microvm": {
