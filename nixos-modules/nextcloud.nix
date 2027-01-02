@@ -376,8 +376,10 @@ in
                 $set ldapUserFilterObjectClass "inetOrgPerson"
                 $set ldapUserAvatarRule "default"
                 $set ldapUserDisplayName "cn"
-                $set ldapUuidGroupAttribute "auto"
-                $set ldapUuidUserAttribute "auto"
+                # An entry that nix-hapi recreates gets a new entryUUID.  Its
+                # uid or cn is unchanged, so the mapping is keyed on those.
+                $set ldapExpertUUIDUserAttr "uid"
+                $set ldapExpertUUIDGroupAttr "cn"
                 # Prevents NextCloud from using the UUID username form on disk, and
                 # helps keep things very tidy and consistent.
                 $set internalUsernameAttribute "uid"
