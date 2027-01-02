@@ -77,6 +77,10 @@
     # Prometheus scraping from other hosts.
     blocklistServer = {
       enable = true;
+      # The module serves on a Unix socket unless its blocky integration is on.
+      # Blocky and Prometheus both fetch over TCP, so the socket needs to be
+      # disabled.
+      publicSocket = null;
       publicBindHost = "0.0.0.0";
       publicBindPort = 3000;
       # Changed from default 8080 to 8083 to avoid conflict with goss-exporter.
