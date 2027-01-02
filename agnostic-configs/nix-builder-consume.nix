@@ -101,6 +101,8 @@ in
   # '';
 
   programs.ssh.knownHosts = {
+    # hodix trusts every hodon host by name and address.  The rpi-build alias
+    # reaches its list only on the DNS host, so every other host learns it here.
     "rpi-build.${facts.network.domain}" = {
       # Include all hostname variations since rpi-build.${facts.network.domain} is a CNAME for
       # cobalt.${facts.network.domain}, and SSH may check the key against any of these names.
@@ -109,10 +111,6 @@ in
         "cobalt.${facts.network.domain}"
       ];
       publicKeyFile = ../secrets/generated/cobalt-ssh-host-key.pub;
-    };
-    "silicon.${facts.network.domain}" = {
-      hostNames = [ "silicon.${facts.network.domain}" ];
-      publicKeyFile = ../secrets/generated/silicon-ssh-host-key.pub;
     };
   };
 
