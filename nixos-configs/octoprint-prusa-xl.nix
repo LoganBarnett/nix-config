@@ -7,39 +7,17 @@
 # still occurs, so I think that is a false path.  I suspect it is involved and
 # somehow bucks against authentication.
 #
-# Managing users here is a pain.  First, there must be an admin user in order
-# for this to start.  No, you can't null out the password, but you can make the
-# user inactive.  To bootstrap an admin user, you can use:
-# sudo -u octoprint octoprint --basedir /var/lib/octoprint user add admin --admin
-# You will likely have to grab the current octoprint bin path, using:
-# systemctl cat octoprint.service
-# Alternatively, you can just plop this into `/var/lib/octoprint/users.yaml`:
-# admin:
-#    active: false
-#    apikey: null
-#    groups:
-#    - admins
-#    password: $argon2id$v=19$m=65536,t=3,p=4$000000000000000000000000000000000000000000000000000000000000000000
-#    permissions: []
-#    roles:
-#    - user
-#    - admin
-#    settings: {}
-# Once you have that, you kind of have LDAP managed users but not really.  The
-# documentation suggests you can setup a kind of group mapping that might make
-# this work, but I don't have a working example and haven't experimented with it
-# yet.  A user with read permission is not sufficient to log in, for some
-# reason.  You'll need to add those permissions to the user by hand _after_
-# attempting to log in as them - The LDAP plugin will write the user out to that
-# same users.yaml file.  Once it's there, you can add `admins` to the `groups`
-# list, and `admin` to the `roles` list.  From there you _must_ restart
-# Octoprint for the changes to get picked up.
+# Users come from the hodon's 3d-printer groups and are written to users.yaml
+# before every start, so a DN or membership change lands on the next switch.
+# The LDAP plugin gates login on the LDAP groups and grants nothing through
+# them.  A member gets OctoPrint's `users` group here and an admin gets `admins`
+# too.  OctoPrint keeps a user's API key, settings, and password hash across
+# restarts.
 #
-# Failure to create the admin user will result in weird refresh loop stuff when
-# the browser hits the page.  Yay.  I think the typical workflow is that it
-# redirects to the wizard and makes you configure things from there, but we
-# turned that off.  During upgrades of Octoprint versions, you might find other
-# oddities like that.
+# Without a member of `admins` the browser lands in a refresh loop when it hits
+# the page.  I think the typical workflow is that it redirects to the wizard and
+# makes you configure things from there, but we turned that off.  During
+# upgrades of Octoprint versions, you might find other oddities like that.
 #
 # During the time I last ran into this, I had `accessControl = false;` and that
 # could be related, but I haven't done anything to confirm this.
@@ -48,6 +26,7 @@
   config,
   facts,
   host-id,
+  lib,
   pkgs,
   ...
 }:
@@ -83,6 +62,30 @@
   };
   services.octoprint = {
     enable = true;
+    users =
+      let
+        groups = config.hodon.groups;
+        printers = groups."3d-printer-printers".allMembers or [ ];
+        admins = groups."3d-printer-admins".allMembers or [ ];
+        # The plugin keys a synced group as `ldap_` plus the cn with hyphens as
+        # underscores.  Declaring the same keys keeps the file stable across a
+        # login, which rewrites them.
+        syncedGroup = cn: "ldap_${lib.replaceStrings [ "-" ] [ "_" ] cn}";
+      in
+      lib.genAttrs (lib.unique (printers ++ admins)) (name: {
+        type = "LDAP";
+        dn = "uid=${name},ou=users,${config.hodix.ldap.server.baseDn}";
+        groups = [
+          "users"
+        ]
+        ++ lib.optional (lib.elem name printers) (
+          syncedGroup "3d-printer-printers"
+        )
+        ++ lib.optionals (lib.elem name admins) [
+          "admins"
+          (syncedGroup "3d-printer-admins")
+        ];
+      });
     defaultPrinterProfile = "prusa-xl";
     printerProfiles = {
       # If the origin is not set on the lower left for various axes, OctoPrint

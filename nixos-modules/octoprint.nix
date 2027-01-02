@@ -61,8 +61,38 @@ let
     ) cfg.printerProfiles
   );
 
+  usersFile = "${cfg.stateDir}/users.yaml";
+  # JSON is YAML.  yq takes the format of every file from the first file's
+  # extension, so these carry a .yaml name.
+  usersDeclared = pkgs.writeText "users.yaml" (builtins.toJSON cfg.users);
+  # OctoPrint's loader indexes `password` with no default, so a user new to the
+  # file gets one here.  The live file's values win over these.
+  usersDefaults = pkgs.writeText "users-defaults.yaml" (
+    builtins.toJSON (
+      lib.mapAttrs (_: _: {
+        apikey = null;
+        password = null;
+        settings = { };
+      }) cfg.users
+    )
+  );
+  # Defaults under the live file under the declaration, keeping only the
+  # declared users.
+  isDeclared =
+    if cfg.users == { } then
+      "false"
+    else
+      lib.concatMapStringsSep " or " (name: ".key == ${builtins.toJSON name}") (
+        lib.attrNames cfg.users
+      );
+  usersMerge = lib.concatStringsSep " | " [
+    "select(fileIndex == 0) * select(fileIndex == 1) * select(fileIndex == 2)"
+    "with_entries(select(${isDeclared}))"
+  ];
+
   pluginsEnv =
-    package: package.python.withPackages (ps: [ ps.octoprint ] ++ (cfg.plugins ps));
+    package:
+    package.python.withPackages (ps: [ ps.octoprint ] ++ (cfg.plugins ps));
 
 in
 {
@@ -124,8 +154,13 @@ in
         type = lib.types.functionTo (lib.types.listOf lib.types.package);
         default = plugins: [ ];
         defaultText = lib.literalExpression "plugins: []";
-        example = lib.literalExpression "plugins: with plugins; [ themeify stlviewer ]";
-        description = "Additional plugins to be used. Available plugins are passed through the plugins input.";
+        example =
+          lib.literalExpression
+            "plugins: with plugins; [ themeify stlviewer ]";
+        description = ''
+          Additional plugins to be used. Available plugins are passed through
+          the plugins input.
+        '';
       };
 
       defaultPrinterProfile = lib.mkOption {
@@ -143,7 +178,54 @@ in
       extraConfig = lib.mkOption {
         type = lib.types.attrs;
         default = { };
-        description = "Extra options which are added to OctoPrint's YAML configuration file.";
+        description = ''
+          Extra options which are added to OctoPrint's YAML configuration file.
+        '';
+      };
+
+      declarativeUsers = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = ''
+          Write users.yaml from `users` before every start.  Off, OctoPrint
+          owns the file.
+        '';
+      };
+
+      users = lib.mkOption {
+        type = lib.types.attrsOf (
+          lib.types.submodule {
+            # A user manager plugin adds its own keys, such as the LDAP
+            # plugin's `type` and `dn`.
+            freeformType = lib.types.attrsOf lib.types.anything;
+            options = {
+              active = lib.mkOption {
+                type = lib.types.bool;
+                default = true;
+                description = "Whether the user may log in.";
+              };
+              groups = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ "users" ];
+                description = "OctoPrint groups the user belongs to.";
+              };
+              permissions = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                description =
+                  "Permissions granted to the user outside of its groups.";
+              };
+            };
+          }
+        );
+        default = { };
+        description = ''
+          Users written to users.yaml before every start.  A declared key
+          replaces what OctoPrint saved.  The API key, password hash, and
+          settings OctoPrint saves for a declared user are kept.  A user absent
+          here is removed, so an empty set leaves OctoPrint with no users, and
+          it cannot run without one.
+        '';
       };
 
       logging = lib.mkOption {
@@ -277,7 +359,8 @@ in
       preStart =
         let
           join-lines =
-            lines: lib.strings.concatStrings (lib.strings.intersperse "\n" lines);
+            lines:
+            lib.strings.concatStrings (lib.strings.intersperse "\n" lines);
           # There is a --config option to point to a configuration file, but
           # Octoprint will fail to start if the config file is not writable.
         in
@@ -300,6 +383,22 @@ in
               ''
             ) printerProfilesConfig
           )}
+          ${lib.optionalString cfg.declarativeUsers ''
+            # yq emits nothing for an empty document, so the live file has to
+            # hold a map.
+            [ -s "${usersFile}" ] || echo '{}' > "${usersFile}"
+            ${pkgs.yq-go}/bin/yq eval-all \
+              --input-format yaml \
+              --output-format yaml \
+              --prettyPrint \
+              ${lib.escapeShellArg usersMerge} \
+              "${usersDefaults}" \
+              "${usersFile}" \
+              "${usersDeclared}" \
+              > "${usersFile}.tmp"
+            mv --force "${usersFile}.tmp" "${usersFile}"
+            chmod 600 "${usersFile}"
+          ''}
         '';
 
       serviceConfig = {
@@ -315,6 +414,8 @@ in
       };
     };
 
-    networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [ cfg.port ];
+    networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [
+      cfg.port
+    ];
   };
 }
