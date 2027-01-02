@@ -4,7 +4,9 @@
   rustPlatform,
   fetchFromGitHub,
   pkg-config,
+  oniguruma,
   openssl,
+  zstd,
   alsa-lib,
   pulseaudio,
   darwin,
@@ -36,7 +38,11 @@ rustPlatform.buildRustPackage {
     pkg-config
   ];
   buildInputs = [
+    # The cargo setup hook makes onig_sys require this through pkg-config.
+    oniguruma
     openssl
+    # The cargo setup hook makes zstd-sys require this through pkg-config.
+    zstd
   ]
   ++ lib.optionals stdenv.hostPlatform.isLinux linuxInputs;
   # Force using system OpenSSL via pkg-config (no vendored build).
