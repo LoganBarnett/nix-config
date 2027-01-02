@@ -27,6 +27,7 @@
   (import ./percol.nix)
   (import ./rush-parallel.nix)
   # (import ./python-hatch-vcs-fix.nix)
+  (import ./pytest-check.nix)
   # (import ./tmux.nix)
   # Give us rust-docs.
   (import ./rust.nix)
